@@ -31,6 +31,11 @@ class User(Base):
     daily_coins: Mapped[int] = mapped_column(Integer, default=0)
     daily_reset_date: Mapped[date | None] = mapped_column(Date)
 
+    # Премиум и напоминания (добавлены миграцией, старые данные не трогаются)
+    premium_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    notify_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    notify_count: Mapped[int] = mapped_column(Integer, default=0)
+
     current_topic: Mapped["Topic | None"] = relationship(foreign_keys=[current_topic_id])
     completed_tasks: Mapped[list["CompletedTask"]] = relationship(back_populates="user")
     achievements: Mapped[list["UserAchievement"]] = relationship(back_populates="user")
@@ -105,6 +110,7 @@ class DailyAssignment(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     used_hint: Mapped[bool] = mapped_column(Boolean, default=False)
     manually_accepted: Mapped[bool] = mapped_column(Boolean, default=False)
+    penalty_xp: Mapped[int] = mapped_column(Integer, default=0)
 
     user: Mapped["User"] = relationship(back_populates="daily_assignments")
     task: Mapped["Task"] = relationship(back_populates="daily_assignments")

@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import html
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -68,8 +68,33 @@ BOSS_REWARD_XP = 100
 BOSS_REWARD_COINS = 50
 BOSS_MASTERY = 20
 
+PREMIUM_ITEM_CODE = "premium_week"
+PREMIUM_DAYS = 7
+PREMIUM_XP_MULTIPLIER = 1.5
+WRONG_PENALTY_RATE = 0.10
+
 
 # ─────────────────────────── Вспомогательное ───────────────────────────
+
+def premium_active(user: User, now: datetime | None = None) -> bool:
+    """Активен ли премиум. Не меняет данные и безопасен для старых записей."""
+    if not user.premium_until:
+        return False
+    return user.premium_until > (now or utcnow())
+
+
+def premium_days_left(user: User, now: datetime | None = None) -> int:
+    if not premium_active(user, now):
+        return 0
+    delta = user.premium_until - (now or utcnow())
+    return max(0, delta.days + (1 if delta.seconds else 0))
+
+
+def wrong_penalty_xp(task: Task) -> int:
+    """−10% от базовой награды задания, минимум 1 XP."""
+    base = XP_BY_DIFFICULTY.get(task.difficulty, 15)
+    return max(1, int(base * WRONG_PENALTY_RATE))
+
 
 def skill_for_topic(title: str | None) -> str:
     t = (title or "").lower()
@@ -178,6 +203,9 @@ async def ensure_rpg_defaults(session: AsyncSession) -> None:
         ("hint", "💡 Подсказка", "Показывает подсказку к задаче.", "💡", 15, "hint"),
         ("streak_freeze", "🧊 Заморозка стрика", "Сохраняет серию при одном пропуске.", "🧊", 50, "streak"),
         ("avatar_star", "⭐ Звёздный аватар", "Косметическая рамка для карточки героя.", "⭐", 100, "cosmetic"),
+        ("frame_ash", "🌫 Рамка «Пепел»", "Пепельная рамка карточки воина.", "🌫", 80, "cosmetic"),
+        ("frame_ember", "🔥 Рамка «Уголь»", "Багровая рамка карточки воина.", "🔥", 120, "cosmetic"),
+        (PREMIUM_ITEM_CODE, "🔥 Премиум на 7 дней", "+50% XP за задания на неделю.", "🔥", 150, "premium"),
     ]
     for code, title, desc, emoji, price, effect in items:
         exists = (await session.execute(select(Item).where(Item.code == code))).scalar_one_or_none()
@@ -265,6 +293,14 @@ async def buy_item(session: AsyncSession, user: User, code: str) -> dict:
         return {"ok": False, "error": f"Не хватает пепла: нужно {item.price}, у тебя {user.coins}."}
 
     user.coins -= item.price
+
+    # Премиум не кладём в инвентарь: он продлевает срок действия.
+    if item.effect == "premium":
+        now = utcnow()
+        base = user.premium_until if user.premium_until and user.premium_until > now else now
+        user.premium_until = base + timedelta(days=PREMIUM_DAYS)
+        return {"ok": True, "item": item, "premium_until": user.premium_until}
+
     inv = (await session.execute(
         select(Inventory).where(
             Inventory.user_id == user.id,
@@ -351,6 +387,10 @@ async def complete_task(
         xp = int(xp * 0.7)
         coins = int(coins * 0.7)
 
+    premium = premium_active(user)
+    if premium and xp > 0:
+        xp = int(xp * PREMIUM_XP_MULTIPLIER)
+
     xp = max(0, min(xp, DAILY_XP_CAP - user.daily_xp))
     coins = max(0, min(coins, DAILY_COIN_CAP - user.daily_coins))
 
@@ -416,6 +456,7 @@ async def complete_task(
         "earned_coins": coins,
         "first_clear": first,
         "manual": manual,
+        "premium_active": premium,
         "skill": skill,
         "skill_level": skill_row.level,
         "mastery": topic_row.mastery,
@@ -441,10 +482,16 @@ async def register_wrong_attempt(
     assignment.answered_at = utcnow()
 
     final = assignment.attempts >= max_attempts
+    penalty = 0
     if final:
         assignment.is_completed = True
         assignment.is_correct = False
         assignment.completed_at = utcnow()
+        penalty = min(wrong_penalty_xp(task), user.xp)
+        if penalty:
+            user.xp -= penalty
+            user.daily_xp = max(0, user.daily_xp - penalty)
+        assignment.penalty_xp = penalty
 
     await _register_topic_attempt(
         session, user.id, task.topic_id,
@@ -454,6 +501,7 @@ async def register_wrong_attempt(
         "final": final,
         "attempts": assignment.attempts,
         "remaining": max(0, max_attempts - assignment.attempts),
+        "penalty_xp": penalty,
     }
 
 
@@ -579,6 +627,9 @@ async def answer_boss(
         fight.finished_at = utcnow()
         reward_xp = BOSS_REWARD_XP if first_win else 20
         reward_coins = BOSS_REWARD_COINS if first_win else 10
+        premium = premium_active(user)
+        if premium:
+            reward_xp = int(reward_xp * PREMIUM_XP_MULTIPLIER)
         user.xp += reward_xp
         user.coins += reward_coins
         await _add_skill_xp(session, user.id, skill_for_topic((await session.get(Topic, fight.topic_id)).title), reward_xp // 2)
@@ -589,6 +640,7 @@ async def answer_boss(
             "ok": True, "status": "won", "task": task, "is_correct": True,
             "reward_xp": reward_xp, "reward_coins": reward_coins,
             "first_win": first_win, "new_level": user.level,
+            "premium_active": premium,
         }
 
     if fight.hearts <= 0:
@@ -638,6 +690,10 @@ async def hero_card(session: AsyncSession, user: User) -> str:
         f"<code>{xp_bar(user.xp)}</code> {user.xp % LEVEL_UP_XP}/{LEVEL_UP_XP}",
         f"🪶 Пепел: <b>{user.coins}</b>   🔥 Стрик: <b>{user.streak}</b> дн.",
     ]
+    if premium_active(user):
+        lines.append(
+            f"🔥 <i>Премиум активен: +50% XP ещё {premium_days_left(user)} дн.</i>"
+        )
 
     star = (await session.execute(
         select(Inventory.id)

@@ -267,12 +267,14 @@
   function heroCardHtml(compact = false) {
     const user = state.me.user;
     const topic = state.me.topic;
+    const cosmetics = state.me.cosmetics || {};
+    const frame = cosmetics.frame ? ` frame-${esc(cosmetics.frame)}` : "";
     const xpPct = pct(user.xp_in_level, user.xp_for_level);
     const initial = (user.username || "?").trim().charAt(0).toUpperCase();
     return `
-      <section class="card hero-card">
+      <section class="card hero-card${frame}">
         <div class="hero-top">
-          <div class="avatar">${esc(initial)}</div>
+          <div class="avatar">${esc(initial)}${cosmetics.star ? '<span class="avatar-star">⭐</span>' : ""}</div>
           <div>
             <div class="hero-name">${esc(user.username || "Ученик")}</div>
             <div class="hero-rank">${esc(rankLine(user.rank))} · уровень ${user.level}</div>
@@ -286,6 +288,9 @@
           <div class="stat"><b>${user.streak}</b><span>дней подряд</span></div>
           <div class="stat"><b>${user.xp}</b><span>всего XP</span></div>
         </div>
+        ${user.premium_active ? `
+          <div class="premium-line">🔥 Премиум · +50% XP · ещё ${user.premium_days_left} дн.</div>
+        ` : ""}
         ${topic ? `
           <div class="topic-line">
             <span>${esc(topic.emoji || "📚")}</span>
@@ -352,6 +357,31 @@
     `;
   }
 
+  function dailyReportHtml() {
+    const report = state.me?.daily_report;
+    if (!report || !report.total) return "";
+    const place = report.place;
+    const total = report.total;
+    const gap = report.gap_xp || 0;
+    const nextPlace = report.next_place;
+    const isFirst = place === 1;
+    const detail = isFirst
+      ? "Ты держишь первое место сегодня. Не отдавай его."
+      : `До #${nextPlace} не хватает ${gap} XP.`;
+    return `
+      <section class="card daily-report">
+        <div class="report-head">
+          <div>
+            <div class="report-label">Место в классе сегодня</div>
+            <div class="report-place">#${place} <span>из ${total}</span></div>
+          </div>
+          <div class="report-xp">${report.today_xp} XP</div>
+        </div>
+        <div class="report-detail">${esc(detail)}</div>
+      </section>
+    `;
+  }
+
   function homeHtml() {
     const today = state.me.today;
     const tasksPreview = state.tasks.slice(0, 3);
@@ -359,6 +389,7 @@
     return `
       ${heroCardHtml()}
       <div class="section-title">Сегодня <span class="link" data-action="go-tasks">все задания →</span></div>
+      ${dailyReportHtml()}
       ${questHtml()}
       <div class="card" style="margin-top:12px">
         <div class="xp-line"><span>Заданий закрыто</span><span>${today.completed} / ${today.total || 3}</span></div>
@@ -408,8 +439,9 @@
     if (task.status === "correct") {
       statusLine = `<div class="status-line correct">✅ Верно! Задание закрыто.</div>`;
     } else if (task.status === "wrong") {
+      const penalty = task.penalty_xp ? ` Испытание забрало ${task.penalty_xp} XP.` : "";
       statusLine = `
-        <div class="status-line wrong">❌ Ошибка. Попытка была одна.</div>
+        <div class="status-line wrong">❌ Ошибка. Попытка была одна.${penalty}</div>
         <div class="task-answer-box">Правильный ответ: <b>${esc(task.correct_answer || "—")}</b></div>
       `;
     } else if (task.status === "review") {
@@ -474,9 +506,12 @@
 
   function shopHtml() {
     const items = state.shop?.items || [];
-    const coins = state.me?.user?.coins ?? state.shop?.coins ?? 0;
+    const user = state.me?.user || {};
+    const coins = user.coins ?? state.shop?.coins ?? 0;
+    const premium = Boolean(user.premium_active);
     return `
       <div class="section-title">Магазин <span class="muted small">🪶 ${coins}</span></div>
+      ${premium ? `<div class="premium-line">🔥 Премиум · +50% XP · ещё ${user.premium_days_left} дн.</div>` : ""}
       ${items.map((item) => `
         <div class="shop-item">
           <div class="shop-emoji">${esc(item.emoji)}</div>
@@ -484,10 +519,11 @@
             <b>${esc(item.title)}</b>
             <small>${esc(item.description)}</small>
             ${item.quantity ? `<small class="owned">У тебя: ${item.quantity}</small>` : ""}
+            ${item.effect === "premium" && premium ? `<small class="owned">активен ещё ${user.premium_days_left} дн.</small>` : ""}
           </div>
           <div class="shop-buy">
             <div class="price">${item.price} 🪶</div>
-            <button class="btn btn-primary btn-sm" data-action="buy" data-code="${esc(item.code)}">Купить</button>
+            <button class="btn btn-primary btn-sm" data-action="buy" data-code="${esc(item.code)}">${item.effect === "premium" && premium ? "Продлить" : "Купить"}</button>
           </div>
         </div>
       `).join("")}
@@ -1739,7 +1775,8 @@
         toast(message, "good");
       } else if (result.status === "wrong") {
         haptic("error");
-        toast(`Неверно. Правильный ответ: ${result.correct_answer || "—"}`, "bad");
+        const penalty = result.penalty_xp ? ` −${result.penalty_xp} XP.` : "";
+        toast(`Неверно.${penalty} Правильный ответ: ${result.correct_answer || "—"}`, "bad");
       } else {
         toast(result.message || "Ответ отправлен на проверку");
       }
@@ -1785,9 +1822,21 @@
       if (state.shop) {
         state.shop.items = result.items || state.shop.items;
         state.shop.coins = result.coins;
+        state.shop.premium_active = result.premium_active;
+        state.shop.premium_until = result.premium_until;
+        state.shop.premium_days_left = result.premium_days_left;
       }
-      if (state.me?.user) state.me.user.coins = result.coins;
-      toast(`Куплено: ${result.item}`, "good");
+      if (state.me?.user) {
+        state.me.user.coins = result.coins;
+        state.me.user.premium_active = result.premium_active;
+        state.me.user.premium_until = result.premium_until;
+        state.me.user.premium_days_left = result.premium_days_left;
+      }
+      if (code === "premium_week") {
+        toast(`Премиум: +50% XP · ещё ${result.premium_days_left} дн.`, "good");
+      } else {
+        toast(`Куплено: ${result.item}`, "good");
+      }
       haptic("success");
       render();
     } catch (error) {

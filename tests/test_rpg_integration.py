@@ -10,10 +10,13 @@ from database.models import Base, DailyAssignment, Inventory, Item, Task, Topic,
 from services.rpg import (
     answer_boss,
     boss_current_task,
+    buy_item,
     complete_task,
     ensure_rpg_defaults,
     get_daily_quest,
     map_data,
+    premium_active,
+    premium_days_left,
     register_wrong_attempt,
     start_boss,
 )
@@ -105,6 +108,67 @@ class RpgLoopTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(a.is_completed)
             self.assertFalse(a.is_correct)
             self.assertEqual(user.xp, 0)
+
+    async def test_wrong_attempt_loses_ten_percent_without_going_negative(self):
+        async with self.session_factory() as s:
+            user = await s.get(User, self.user_id)
+            user.xp = 50
+            user.daily_xp = 50
+            user.daily_reset_date = date.today()
+            task = self.tasks[0]
+            a = DailyAssignment(user_id=user.id, task_id=task.id, assigned_date=date.today())
+            s.add(a)
+            await s.commit()
+            await s.refresh(a)
+
+            result = await register_wrong_attempt(s, user, a, task, "нет")
+            await s.commit()
+
+            self.assertEqual(result["penalty_xp"], 1)
+            self.assertEqual(a.penalty_xp, 1)
+            self.assertEqual(user.xp, 49)
+            self.assertEqual(user.daily_xp, 49)
+
+        async with self.session_factory() as s:
+            user = await s.get(User, self.user_id)
+            user.xp = 0
+            user.daily_xp = 0
+            user.daily_reset_date = date.today()
+            task = self.tasks[1]
+            a = DailyAssignment(user_id=user.id, task_id=task.id, assigned_date=date.today())
+            s.add(a)
+            await s.commit()
+            await s.refresh(a)
+
+            result = await register_wrong_attempt(s, user, a, task, "нет")
+            await s.commit()
+
+            self.assertEqual(result["penalty_xp"], 0)
+            self.assertEqual(user.xp, 0)
+            self.assertEqual(user.daily_xp, 0)
+
+    async def test_premium_purchase_extends_and_boosts_xp(self):
+        async with self.session_factory() as s:
+            user = await s.get(User, self.user_id)
+            user.coins = 300
+            result = await buy_item(s, user, "premium_week")
+            await s.commit()
+
+            self.assertTrue(result["ok"])
+            self.assertTrue(premium_active(user))
+            self.assertIn(premium_days_left(user), (7,))
+            self.assertEqual(user.coins, 150)
+
+        result = await self._complete(self.tasks[0], 0)
+        self.assertTrue(result["premium_active"])
+        self.assertEqual(result["earned_xp"], 15)  # easy 10 * 1.5
+
+        async with self.session_factory() as s:
+            user = await s.get(User, self.user_id)
+            result = await buy_item(s, user, "premium_week")
+            await s.commit()
+            self.assertTrue(result["ok"])
+            self.assertEqual(premium_days_left(user), 14)
 
     async def test_streak_freeze_saves_one_missed_day(self):
         async with self.session_factory() as s:

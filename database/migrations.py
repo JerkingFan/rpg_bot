@@ -20,6 +20,9 @@ _COLUMNS: dict[str, dict[str, str]] = {
         "daily_xp": "INTEGER NOT NULL DEFAULT 0",
         "daily_coins": "INTEGER NOT NULL DEFAULT 0",
         "daily_reset_date": "DATE",
+        "premium_until": "DATETIME",
+        "notify_date": "DATE",
+        "notify_count": "INTEGER NOT NULL DEFAULT 0",
     },
     "topics": {
         "lore": "TEXT",
@@ -37,6 +40,7 @@ _COLUMNS: dict[str, dict[str, str]] = {
         "attempts": "INTEGER NOT NULL DEFAULT 0",
         "used_hint": "BOOLEAN NOT NULL DEFAULT 0",
         "manually_accepted": "BOOLEAN NOT NULL DEFAULT 0",
+        "penalty_xp": "INTEGER NOT NULL DEFAULT 0",
     },
     "completed_tasks": {
         "attempts": "INTEGER NOT NULL DEFAULT 1",

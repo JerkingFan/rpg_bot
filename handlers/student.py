@@ -15,8 +15,9 @@ from services.latex_renderer import render_latex
 from services.rpg import (
     SKILLS,
     answer_boss, boss_current_task, buy_item, complete_task, ensure_daily_reset,
-    get_daily_quest, hero_card, map_data, map_text, register_wrong_attempt,
-    start_boss, submit_for_review, use_hint,
+    get_daily_quest, hero_card, map_data, map_text, premium_active,
+    premium_days_left, register_wrong_attempt, start_boss, submit_for_review,
+    use_hint,
 )
 from states.student_states import StudentStates
 from utils.time import local_today
@@ -64,6 +65,8 @@ def _result_lines(result: dict, assignment: DailyAssignment) -> list[str]:
         lines.append("Это повтор — XP не начисляется, но практика засчитана.")
     if assignment.used_hint:
         lines.append("💡 Подсказка немного снизила награду.")
+    if result.get("premium_active") and result.get("earned_xp", 0) > 0:
+        lines.append("🔥 Премиум усилил награду: +50% XP.")
 
     lines.append(
         f"🧠 {SKILLS.get(result['skill'], result['skill'])}: "
@@ -217,6 +220,11 @@ async def _shop_view(session, user: User) -> tuple[str, object]:
         "🛒 <b>Магазин</b>",
         f"🪶 У тебя: <b>{user.coins}</b> пепла\n",
     ]
+    if premium_active(user):
+        lines.append(
+            f"🔥 <i>Премиум активен ещё {premium_days_left(user)} дн. "
+            f"(+50% XP за задания)</i>\n"
+        )
     for item in items:
         have = f" (у тебя: {inv[item.code]})" if inv.get(item.code) else ""
         lines.append(
@@ -243,7 +251,10 @@ async def cb_buy(callback: CallbackQuery):
         item = result["item"]
         text, kb = await _shop_view(session, user)
     await callback.message.edit_text(text, reply_markup=kb, parse_mode="HTML")
-    await callback.answer(f"Куплено: {item.title}")
+    if item.effect == "premium":
+        await callback.answer("Премиум активирован: +50% XP на 7 дней")
+    else:
+        await callback.answer(f"Куплено: {item.title}")
 
 
 # ─────────────────────────── Ответы на задания ───────────────────────────
@@ -360,10 +371,15 @@ async def process_answer(message: Message, state: FSMContext):
             )
             return
 
+        penalty = result.get("penalty_xp", 0)
+        penalty_text = (
+            f"Испытание забрало <b>{penalty} XP</b>. "
+            if penalty else ""
+        )
         feedback = (
             "❌ <b>Неверно.</b>\n"
             f"Правильный ответ: <code>{html.escape(task.answer or '—')}</code>\n"
-            "Попытка была одна, поэтому XP не начисляется. "
+            f"{penalty_text}Попытка была одна, награды не будет. "
             "Ошибка сохранена — учитель её увидит."
         )
         _task_feedback_edit(message, feedback)

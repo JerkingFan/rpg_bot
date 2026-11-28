@@ -48,6 +48,8 @@ from services.rpg import (
     ensure_daily_reset,
     get_daily_quest,
     map_data,
+    premium_active,
+    premium_days_left,
     rank_for_level,
     register_wrong_attempt,
     start_boss,
@@ -93,6 +95,9 @@ def _user_stats(user: User) -> dict:
         "daily_xp_cap": DAILY_XP_CAP,
         "daily_coins": user.daily_coins,
         "daily_coins_cap": DAILY_COIN_CAP,
+        "premium_active": premium_active(user),
+        "premium_until": user.premium_until.isoformat() if user.premium_until else None,
+        "premium_days_left": premium_days_left(user),
     }
 
 
@@ -121,6 +126,7 @@ def _task_payload(assignment: DailyAssignment, task: Task) -> dict:
         "is_debt": assignment.assigned_date < today,
         "assigned_date": assignment.assigned_date.isoformat(),
         "used_hint": assignment.used_hint,
+        "penalty_xp": assignment.penalty_xp or 0,
         "hint": task.hint if assignment.used_hint else None,
         "correct_answer": task.answer if assignment.is_completed else None,
         "student_answer": assignment.student_answer,
@@ -160,6 +166,7 @@ def _inventory_map(rows) -> dict[str, int]:
 
 async def _me_payload(session: AsyncSession, user: User) -> dict:
     ensure_daily_reset(user)
+    today = local_today()
     quest, user_quest = await get_daily_quest(session, user)
 
     skills_rows = list((await session.execute(
@@ -227,6 +234,51 @@ async def _me_payload(session: AsyncSession, user: User) -> dict:
         ).order_by(BossFight.id.desc()).limit(1)
     )).scalar_one_or_none()
 
+    owned_codes = set((await session.execute(
+        select(Item.code)
+        .join(Inventory, Inventory.item_id == Item.id)
+        .where(Inventory.user_id == user.id, Inventory.quantity > 0)
+    )).scalars().all())
+    frame = (
+        "ember" if "frame_ember" in owned_codes
+        else "ash" if "frame_ash" in owned_codes
+        else None
+    )
+    cosmetics = {"frame": frame, "star": "avatar_star" in owned_codes}
+
+    daily_report = None
+    if user.role == "student":
+        roster = list((await session.execute(
+            select(
+                User.id, User.username, User.daily_xp, User.xp,
+                User.daily_reset_date,
+            ).where(User.role == "student")
+        )).all())
+        today_xp = {
+            row.id: (row.daily_xp if row.daily_reset_date == today else 0)
+            for row in roster
+        }
+        today_xp[user.id] = user.daily_xp
+        ranked = sorted(roster, key=lambda row: (-today_xp[row.id], -row.xp, row.id))
+        place = next(
+            (index + 1 for index, row in enumerate(ranked) if row.id == user.id),
+            None,
+        )
+        if place:
+            above = ranked[place - 2] if place > 1 else None
+            daily_report = {
+                "place": place,
+                "total": len(ranked),
+                "today_xp": today_xp[user.id],
+                "next_place": place - 1 if above else None,
+                "next_username": above.username if above else None,
+                "gap_xp": (
+                    max(0, today_xp[above.id] - today_xp[user.id] + 1)
+                    if above else 0
+                ),
+                "leader_xp": today_xp[ranked[0].id],
+            }
+
     await session.commit()
 
     return {
@@ -235,6 +287,8 @@ async def _me_payload(session: AsyncSession, user: User) -> dict:
         "topic": topic,
         "skills": skills,
         "achievements": achievements,
+        "cosmetics": cosmetics,
+        "daily_report": daily_report,
         "quest": {
             "title": quest.title,
             "description": quest.description,
@@ -286,6 +340,9 @@ async def _shop_payload(session: AsyncSession, user: User) -> dict:
     )).all())
     return {
         "coins": user.coins,
+        "premium_active": premium_active(user),
+        "premium_until": user.premium_until.isoformat() if user.premium_until else None,
+        "premium_days_left": premium_days_left(user),
         "items": [
             {
                 "code": item.code,
@@ -407,6 +464,7 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                         "new_level": result["new_level"],
                         "achievements": [a.title for a in result["awarded_achievements"]],
                         "quest_reward": result["quest_reward"],
+                        "premium_active": result.get("premium_active", False),
                     },
                     "user": _user_stats(user),
                 }
@@ -420,6 +478,7 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                 "correct_answer": task.answer,
                 "attempts": result["attempts"],
                 "remaining": result["remaining"],
+                "penalty_xp": result.get("penalty_xp", 0),
                 "user": _user_stats(user),
             }
 
@@ -484,6 +543,9 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                 "ok": True,
                 "item": result["item"].title,
                 "coins": user.coins,
+                "premium_active": premium_active(user),
+                "premium_until": user.premium_until.isoformat() if user.premium_until else None,
+                "premium_days_left": premium_days_left(user),
                 "items": data["items"],
             }
 

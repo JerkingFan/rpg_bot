@@ -1,14 +1,20 @@
 """Тесты чистых функций RPG-слоя."""
 import unittest
+from datetime import timedelta
 
+from database.models import Task, User
 from services.rpg import (
     DAILY_COIN_CAP,
     DAILY_XP_CAP,
     mastery_bar,
+    premium_active,
+    premium_days_left,
     rank_for_level,
     skill_for_topic,
+    wrong_penalty_xp,
     xp_bar,
 )
+from utils.time import utcnow
 
 
 class SkillMappingTests(unittest.TestCase):
@@ -32,6 +38,29 @@ class RankTests(unittest.TestCase):
         self.assertEqual(rank_for_level(15), "Феникс")
         self.assertEqual(rank_for_level(25), "Апостол")
         self.assertEqual(rank_for_level(100), "Апостол")
+
+
+class PremiumTests(unittest.TestCase):
+    def test_premium_window(self):
+        now = utcnow()
+        user = User(premium_until=now + timedelta(days=7))
+        self.assertTrue(premium_active(user, now))
+        self.assertEqual(premium_days_left(user, now), 7)
+
+    def test_expired_or_missing_premium(self):
+        now = utcnow()
+        self.assertFalse(premium_active(User(premium_until=None), now))
+        self.assertEqual(premium_days_left(User(premium_until=None), now), 0)
+        expired = User(premium_until=now - timedelta(seconds=1))
+        self.assertFalse(premium_active(expired, now))
+        self.assertEqual(premium_days_left(expired, now), 0)
+
+
+class WrongPenaltyTests(unittest.TestCase):
+    def test_penalty_is_ten_percent_of_base_reward(self):
+        self.assertEqual(wrong_penalty_xp(Task(difficulty="easy")), 1)
+        self.assertEqual(wrong_penalty_xp(Task(difficulty="medium")), 1)
+        self.assertEqual(wrong_penalty_xp(Task(difficulty="hard")), 2)
 
 
 class BarTests(unittest.TestCase):
