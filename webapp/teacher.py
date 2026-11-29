@@ -15,10 +15,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import case, cast, desc, func, or_, select, update, String
 
 from config import ADMIN_IDS
+from database.backup import check_sqlite_integrity, latest_backup, list_backups
 from database.base import async_session
 from database.models import (
     BossFight,
@@ -481,6 +483,16 @@ async def dashboard():
             select(Topic).where(Topic.is_active.is_(True)).limit(1)
         )).scalar_one_or_none()
 
+    copies = list_backups()
+    latest_copy = copies[0] if copies else None
+    backup = {
+        "count": len(copies),
+        "latest": latest_copy.name if latest_copy else None,
+        "latest_at": (
+            datetime.fromtimestamp(latest_copy.stat().st_mtime).isoformat()
+            if latest_copy else None
+        ),
+    }
     today_total = sum(s["today_total"] for s in board)
     today_completed = sum(s["today_completed"] for s in board)
     today_correct = sum(s["today_correct"] for s in board)
@@ -512,6 +524,7 @@ async def dashboard():
         ),
         "board": board,
         "week": week,
+        "backup": backup,
         "weak_topics": [
             {
                 "id": row[0],
@@ -1302,6 +1315,37 @@ async def import_tasks(body: ImportIn):
 async def seed_data():
     stats = await seed_missing(force=True)
     return stats
+
+
+# ─────────────────────────── Резервные копии ───────────────────────────
+
+@router.get("/backup")
+async def download_backup():
+    path = latest_backup()
+    if not path or not path.exists():
+        raise HTTPException(status_code=404, detail="Резервных копий пока нет")
+    return FileResponse(
+        path,
+        media_type="application/octet-stream",
+        filename=path.name,
+    )
+
+
+@router.get("/backup/status")
+async def backup_status():
+    ok, message = check_sqlite_integrity()
+    copies = list_backups()
+    latest = copies[0] if copies else None
+    return {
+        "ok": ok,
+        "integrity": message,
+        "count": len(copies),
+        "latest": latest.name if latest else None,
+        "latest_at": (
+            datetime.fromtimestamp(latest.stat().st_mtime).isoformat()
+            if latest else None
+        ),
+    }
 
 
 # ─────────────────────────── Экспорт CSV ───────────────────────────

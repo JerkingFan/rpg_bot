@@ -11,9 +11,10 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiogram import Bot
@@ -379,7 +380,16 @@ def create_app(bot: Bot | None = None) -> FastAPI:
 
     @app.get("/health")
     async def health():
-        return {"ok": True}
+        try:
+            async with async_session() as session:
+                await session.execute(text("SELECT 1"))
+        except Exception:
+            logger.exception("Healthcheck: база недоступна")
+            return JSONResponse(
+                status_code=503,
+                content={"ok": False, "db": "down"},
+            )
+        return {"ok": True, "db": "ok"}
 
     @app.get("/api/me")
     async def api_me(user_id: int = Depends(current_user_id)):
@@ -438,7 +448,11 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                 raise HTTPException(status_code=404, detail="Задание не найдено")
 
             if not (task.answer or "").strip():
-                await submit_for_review(session, user, assignment, task, answer)
+                submitted = await submit_for_review(
+                    session, user, assignment, task, answer,
+                )
+                if not submitted:
+                    raise HTTPException(status_code=409, detail="Задание уже закрыто")
                 await session.commit()
                 return {
                     "status": "review",
@@ -449,6 +463,8 @@ def create_app(bot: Bot | None = None) -> FastAPI:
             is_correct, _reason = check_answer(answer, task.answer or "")
             if is_correct:
                 result = await complete_task(session, user, task, assignment)
+                if result.get("already_completed"):
+                    raise HTTPException(status_code=409, detail="Задание уже закрыто")
                 await session.commit()
                 return {
                     "status": "correct",
@@ -472,6 +488,8 @@ def create_app(bot: Bot | None = None) -> FastAPI:
             result = await register_wrong_attempt(
                 session, user, assignment, task, answer, max_attempts=1,
             )
+            if result.get("already_completed"):
+                raise HTTPException(status_code=409, detail="Задание уже закрыто")
             await session.commit()
             return {
                 "status": "wrong",
@@ -638,6 +656,7 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                     "xp": result["reward_xp"],
                     "coins": result["reward_coins"],
                     "first_win": result["first_win"],
+                    "practice": result.get("practice", False),
                 }
             elif result["status"] == "lost":
                 payload["reason"] = result.get("reason", "Босс выстоял.")

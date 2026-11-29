@@ -5,7 +5,8 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from aiogram import Bot
 from sqlalchemy import func, select
 
-from config import DAILY_TASK_TIME, ADMIN_IDS, TIMEZONE
+from config import BACKUP_TIME, DAILY_TASK_TIME, ADMIN_IDS, TIMEZONE
+from database.backup import backup_sqlite_db, check_sqlite_integrity
 from database.base import async_session
 from database.models import DailyAssignment, User
 from services.daily_tasks import assign_daily_tasks
@@ -128,9 +129,27 @@ def setup_scheduler(bot: Bot):
 
         _register(index, rem_hour, rem_minute)
 
+    backup_hour, backup_minute = map(int, BACKUP_TIME.split(":"))
+
+    @scheduler.scheduled_job(
+        "cron",
+        hour=backup_hour,
+        minute=backup_minute,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=3600,
+    )
+    async def backup_job():
+        ok, message = check_sqlite_integrity()
+        if not ok:
+            logger.error("Проверка целостности базы: %s", message)
+        dest = backup_sqlite_db()
+        if dest:
+            logger.info("Ежедневная резервная копия: %s", dest)
+
     scheduler.start()
     reminder_label = ", ".join(f"{h:02d}:{m:02d}" for h, m in _reminder_times())
     logger.info(
-        "Планировщик запущен. Выдача в %s, напоминания в %s (%s).",
-        DAILY_TASK_TIME, reminder_label, TIMEZONE,
+        "Планировщик запущен. Выдача в %s, напоминания в %s, бэкап в %s (%s).",
+        DAILY_TASK_TIME, reminder_label, BACKUP_TIME, TIMEZONE,
     )

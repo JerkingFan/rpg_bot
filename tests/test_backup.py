@@ -7,6 +7,9 @@ from pathlib import Path
 
 from database.backup import (
     backup_sqlite_db,
+    check_sqlite_integrity,
+    latest_backup,
+    list_backups,
     migrate_legacy_db,
     sqlite_path,
 )
@@ -92,6 +95,23 @@ class BackupTests(unittest.TestCase):
         self.assertIsNotNone(backup)
         self.assertEqual(backup.parent, self.data / "backups")
         self.assertEqual(_users(backup), 2)
+
+    def test_integrity_check_and_latest_backup(self):
+        target = self.data / "bot.db"
+        _make_db(target, users=2)
+
+        ok, message = check_sqlite_integrity(target)
+        self.assertTrue(ok, message)
+
+        backup = backup_sqlite_db(target)
+        self.assertEqual(latest_backup(target), backup)
+        self.assertEqual(list_backups(target), [backup])
+
+    def test_integrity_check_rejects_broken_file(self):
+        target = self.data / "broken.db"
+        target.write_bytes(b"not a sqlite database")
+        ok, _message = check_sqlite_integrity(target)
+        self.assertFalse(ok)
 
 
 if __name__ == "__main__":

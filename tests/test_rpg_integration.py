@@ -1,12 +1,14 @@
 """Интеграционный тест RPG-петли на отдельной in-memory SQLite."""
 import unittest
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from database.models import Base, DailyAssignment, Inventory, Item, Task, Topic, User
+from services.daily_tasks import assign_daily_tasks
 from services.rpg import (
     answer_boss,
     boss_current_task,
@@ -90,6 +92,64 @@ class RpgLoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(repeat["earned_xp"], 0)
         self.assertEqual(repeat["earned_coins"], 2)
 
+    async def test_complete_task_is_idempotent(self):
+        async with self.session_factory() as s:
+            user = await s.get(User, self.user_id)
+            task = self.tasks[0]
+            a = DailyAssignment(user_id=user.id, task_id=task.id, assigned_date=date.today())
+            s.add(a)
+            await s.commit()
+            await s.refresh(a)
+
+            first = await complete_task(s, user, task, a)
+            await s.commit()
+            xp_after_first = user.xp
+            coins_after_first = user.coins
+
+            second = await complete_task(s, user, task, a)
+            await s.commit()
+
+            self.assertTrue(second.get("already_completed"))
+            self.assertEqual(second["earned_xp"], 0)
+            self.assertEqual(second["earned_coins"], 0)
+            self.assertEqual(user.xp, xp_after_first)
+            self.assertEqual(user.coins, coins_after_first)
+            self.assertGreater(first["earned_xp"], 0)
+
+    async def test_assign_daily_tasks_is_idempotent(self):
+        with patch("services.daily_tasks.async_session", self.session_factory):
+            first = await assign_daily_tasks(None, self.user_id, notify=False)
+            second = await assign_daily_tasks(None, self.user_id, notify=False)
+
+        self.assertEqual(first, 3)
+        self.assertEqual(second, 0)
+        async with self.session_factory() as s:
+            count = (await s.execute(
+                select(DailyAssignment).where(
+                    DailyAssignment.user_id == self.user_id,
+                    DailyAssignment.assigned_date == date.today(),
+                )
+            )).scalars().all()
+        self.assertEqual(len(count), 3)
+
+    async def test_second_premium_purchase_requires_payment(self):
+        async with self.session_factory() as s:
+            user = await s.get(User, self.user_id)
+            user.coins = 150
+            await s.commit()
+
+            first = await buy_item(s, user, "premium_week")
+            await s.commit()
+            self.assertTrue(first["ok"])
+            days_after_first = premium_days_left(user)
+            self.assertEqual(user.coins, 0)
+
+            second = await buy_item(s, user, "premium_week")
+            await s.commit()
+            self.assertFalse(second["ok"])
+            self.assertEqual(premium_days_left(user), days_after_first)
+            self.assertEqual(user.coins, 0)
+
     async def test_one_wrong_attempt_closes_task(self):
         async with self.session_factory() as s:
             user = await s.get(User, self.user_id)
@@ -151,6 +211,7 @@ class RpgLoopTests(unittest.IsolatedAsyncioTestCase):
         async with self.session_factory() as s:
             user = await s.get(User, self.user_id)
             user.coins = 300
+            await s.commit()
             result = await buy_item(s, user, "premium_week")
             await s.commit()
 
@@ -234,22 +295,43 @@ class RpgLoopTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["reward_xp"], 100)
             self.assertEqual(result["reward_coins"], 50)
 
-    async def test_second_boss_win_gives_smaller_reward(self):
-        for expected_first in (True, False):
-            async with self.session_factory() as s:
-                user = await s.get(User, self.user_id)
-                started = await start_boss(s, user)
+    async def test_second_boss_win_is_practice_only(self):
+        async with self.session_factory() as s:
+            user = await s.get(User, self.user_id)
+            started = await start_boss(s, user)
+            await s.commit()
+            fight = started["fight"]
+            for _ in range(7):
+                task = await boss_current_task(s, fight)
+                if not task:
+                    break
+                result = await answer_boss(s, user, fight, task.answer or "")
                 await s.commit()
-                fight = started["fight"]
-                for _ in range(7):
-                    task = await boss_current_task(s, fight)
-                    if not task:
-                        break
-                    result = await answer_boss(s, user, fight, task.answer or "")
-                    await s.commit()
-                    if result["status"] != "active":
-                        break
-                self.assertEqual(result["first_win"], expected_first)
+                if result["status"] != "active":
+                    break
+            self.assertTrue(result["first_win"])
+            xp_after_first = user.xp
+            coins_after_first = user.coins
+
+            started = await start_boss(s, user)
+            await s.commit()
+            self.assertTrue(started["ok"])
+            fight = started["fight"]
+            for _ in range(7):
+                task = await boss_current_task(s, fight)
+                if not task:
+                    break
+                result = await answer_boss(s, user, fight, task.answer or "")
+                await s.commit()
+                if result["status"] != "active":
+                    break
+
+            self.assertFalse(result["first_win"])
+            self.assertTrue(result["practice"])
+            self.assertEqual(result["reward_xp"], 0)
+            self.assertEqual(result["reward_coins"], 0)
+            self.assertEqual(user.xp, xp_after_first)
+            self.assertEqual(user.coins, coins_after_first)
 
 
 if __name__ == "__main__":

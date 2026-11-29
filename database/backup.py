@@ -114,6 +114,10 @@ def backup_sqlite_db(path: Path | None = None) -> Path | None:
     if path is None or not path.exists() or path.stat().st_size == 0:
         return None
 
+    ok, message = check_sqlite_integrity(path)
+    if not ok:
+        logger.error("Целостность базы перед копированием: %s", message)
+
     backup_dir = path.parent / "backups"
     backup_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -137,3 +141,40 @@ def backup_sqlite_db(path: Path | None = None) -> Path | None:
 
     logger.info("Резервная копия базы: %s", dest)
     return dest
+
+
+def check_sqlite_integrity(path: Path | None = None) -> tuple[bool, str]:
+    """Быстрая проверка целостности SQLite. Не меняет базу."""
+    path = path or sqlite_path()
+    if path is None or not path.exists():
+        return False, "база не найдена"
+    try:
+        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            row = connection.execute("PRAGMA quick_check").fetchone()
+            message = str(row[0]) if row else "нет ответа"
+        finally:
+            connection.close()
+    except sqlite3.Error as exc:
+        return False, str(exc)
+    return message.lower() == "ok", message
+
+
+def list_backups(path: Path | None = None) -> list[Path]:
+    """Свежие копии первыми."""
+    path = path or sqlite_path()
+    if path is None:
+        return []
+    backup_dir = path.parent / "backups"
+    if not backup_dir.is_dir():
+        return []
+    return sorted(
+        backup_dir.glob(f"{path.stem}-*.db"),
+        key=lambda item: item.stat().st_mtime,
+        reverse=True,
+    )
+
+
+def latest_backup(path: Path | None = None) -> Path | None:
+    copies = list_backups(path)
+    return copies[0] if copies else None

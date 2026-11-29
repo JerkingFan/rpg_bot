@@ -19,6 +19,7 @@ from services.answer_checker import check_answer
 from services.gamification import (
     check_achievements, check_and_apply_level_up, update_streak, LEVEL_UP_XP,
 )
+from services.locks import user_lock
 from utils.time import local_today, utcnow, period_key
 
 
@@ -67,6 +68,7 @@ BOSS_TASKS = 7
 BOSS_REWARD_XP = 100
 BOSS_REWARD_COINS = 50
 BOSS_MASTERY = 20
+BOSS_REPLAY_MASTERY = 5
 
 PREMIUM_ITEM_CODE = "premium_week"
 PREMIUM_DAYS = 7
@@ -284,6 +286,13 @@ async def progress_daily_quest(session: AsyncSession, user: User, amount: int = 
 
 
 async def buy_item(session: AsyncSession, user: User, code: str) -> dict:
+    """Покупка с сериализацией: два клика не спишут пепел дважды."""
+    async with user_lock(user.id):
+        await session.refresh(user)
+        return await _buy_item_locked(session, user, code)
+
+
+async def _buy_item_locked(session: AsyncSession, user: User, code: str) -> dict:
     item = (await session.execute(
         select(Item).where(Item.code == code, Item.is_active.is_(True))
     )).scalar_one_or_none()
@@ -330,6 +339,15 @@ async def _take_inventory_item(session: AsyncSession, user_id: int, code: str) -
 
 
 async def use_hint(session: AsyncSession, user: User, assignment: DailyAssignment, task: Task) -> dict:
+    async with user_lock(user.id):
+        await session.refresh(user)
+        await session.refresh(assignment)
+        if assignment.is_completed:
+            return {"ok": False, "error": "Задание уже закрыто."}
+        return await _use_hint_locked(session, user, assignment, task)
+
+
+async def _use_hint_locked(session: AsyncSession, user: User, assignment: DailyAssignment, task: Task) -> dict:
     if assignment.used_hint:
         return {"ok": False, "error": "Подсказка к этой задаче уже использована."}
 
@@ -360,6 +378,40 @@ async def use_hint(session: AsyncSession, user: User, assignment: DailyAssignmen
 # ─────────────────────────── Завершение задачи ───────────────────────────
 
 async def complete_task(
+    session: AsyncSession,
+    user: User,
+    task: Task,
+    assignment: DailyAssignment,
+    *,
+    source: str = "daily",
+    manual: bool = False,
+) -> dict:
+    """Начисляет награду ровно один раз, даже при двойной отправке."""
+    async with user_lock(user.id):
+        await session.refresh(user)
+        await session.refresh(assignment)
+        if assignment.is_completed:
+            return {
+                "earned_xp": 0,
+                "earned_coins": 0,
+                "first_clear": False,
+                "manual": manual,
+                "premium_active": premium_active(user),
+                "skill": task.skill or "algebra",
+                "skill_level": 1,
+                "mastery": 0,
+                "leveled_up": False,
+                "new_level": user.level,
+                "awarded_achievements": [],
+                "quest_reward": None,
+                "already_completed": True,
+            }
+        return await _complete_task_locked(
+            session, user, task, assignment, source=source, manual=manual,
+        )
+
+
+async def _complete_task_locked(
     session: AsyncSession,
     user: User,
     task: Task,
@@ -476,6 +528,32 @@ async def register_wrong_attempt(
     *,
     max_attempts: int = 1,
 ) -> dict:
+    async with user_lock(user.id):
+        await session.refresh(user)
+        await session.refresh(assignment)
+        if assignment.is_completed:
+            return {
+                "final": True,
+                "attempts": assignment.attempts,
+                "remaining": 0,
+                "penalty_xp": 0,
+                "already_completed": True,
+            }
+        return await _register_wrong_attempt_locked(
+            session, user, assignment, task, student_answer,
+            max_attempts=max_attempts,
+        )
+
+
+async def _register_wrong_attempt_locked(
+    session: AsyncSession,
+    user: User,
+    assignment: DailyAssignment,
+    task: Task,
+    student_answer: str,
+    *,
+    max_attempts: int = 1,
+) -> dict:
     ensure_daily_reset(user)
     assignment.attempts += 1
     assignment.student_answer = student_answer
@@ -511,6 +589,24 @@ async def submit_for_review(
     assignment: DailyAssignment,
     task: Task,
     student_answer: str,
+) -> bool:
+    async with user_lock(user.id):
+        await session.refresh(user)
+        await session.refresh(assignment)
+        if assignment.is_completed:
+            return False
+        await _submit_for_review_locked(
+            session, user, assignment, task, student_answer,
+        )
+        return True
+
+
+async def _submit_for_review_locked(
+    session: AsyncSession,
+    user: User,
+    assignment: DailyAssignment,
+    task: Task,
+    student_answer: str,
 ) -> None:
     """Задача без эталонного ответа: не даём XP, отправляем учителю."""
     ensure_daily_reset(user)
@@ -524,6 +620,12 @@ async def submit_for_review(
 
 async def award_bonus(session: AsyncSession, user: User, xp: int = 0, coins: int = 0) -> dict:
     """Бонус от учителя: без CompletedTask, чтобы не накручивать достижения."""
+    async with user_lock(user.id):
+        await session.refresh(user)
+        return await _award_bonus_locked(session, user, xp=xp, coins=coins)
+
+
+async def _award_bonus_locked(session: AsyncSession, user: User, xp: int = 0, coins: int = 0) -> dict:
     ensure_daily_reset(user)
     level_before = user.level
     user.xp += max(0, xp)
@@ -535,6 +637,12 @@ async def award_bonus(session: AsyncSession, user: User, xp: int = 0, coins: int
 # ─────────────────────────── Босс ───────────────────────────
 
 async def start_boss(session: AsyncSession, user: User) -> dict:
+    async with user_lock(user.id):
+        await session.refresh(user)
+        return await _start_boss_locked(session, user)
+
+
+async def _start_boss_locked(session: AsyncSession, user: User) -> dict:
     if not user.current_topic_id:
         return {"ok": False, "error": "Сначала нужно, чтобы учитель назначил тему."}
 
@@ -603,6 +711,20 @@ async def answer_boss(
     fight: BossFight,
     student_answer: str,
 ) -> dict:
+    async with user_lock(user.id):
+        await session.refresh(user)
+        await session.refresh(fight)
+        if fight.status != "active":
+            return {"ok": False, "error": "Этот бой уже завершён."}
+        return await _answer_boss_locked(session, user, fight, student_answer)
+
+
+async def _answer_boss_locked(
+    session: AsyncSession,
+    user: User,
+    fight: BossFight,
+    student_answer: str,
+) -> dict:
     if fight.status != "active":
         return {"ok": False, "error": "Этот бой уже завершён."}
 
@@ -625,22 +747,37 @@ async def answer_boss(
         first_win = not await _boss_already_won(session, user.id, fight.topic_id)
         fight.status = "won"
         fight.finished_at = utcnow()
-        reward_xp = BOSS_REWARD_XP if first_win else 20
-        reward_coins = BOSS_REWARD_COINS if first_win else 10
         premium = premium_active(user)
-        if premium:
-            reward_xp = int(reward_xp * PREMIUM_XP_MULTIPLIER)
-        user.xp += reward_xp
-        user.coins += reward_coins
-        await _add_skill_xp(session, user.id, skill_for_topic((await session.get(Topic, fight.topic_id)).title), reward_xp // 2)
+        if first_win:
+            reward_xp = BOSS_REWARD_XP
+            reward_coins = BOSS_REWARD_COINS
+            if premium:
+                reward_xp = int(reward_xp * PREMIUM_XP_MULTIPLIER)
+            user.xp += reward_xp
+            user.coins += reward_coins
+            await _add_skill_xp(
+                session, user.id,
+                skill_for_topic((await session.get(Topic, fight.topic_id)).title),
+                reward_xp // 2,
+            )
+            mastery_gain = BOSS_MASTERY
+        else:
+            # Повторная победа — только тренировка и мастерство.
+            # Иначе босса можно переигрывать и бесконечно фармить XP.
+            reward_xp = 0
+            reward_coins = 0
+            mastery_gain = BOSS_REPLAY_MASTERY
+
         progress = await _get_topic_progress(session, user.id, fight.topic_id)
-        progress.mastery = min(100, progress.mastery + BOSS_MASTERY)
-        await check_and_apply_level_up(user)
+        progress.mastery = min(100, progress.mastery + mastery_gain)
+        if first_win:
+            await check_and_apply_level_up(user)
         return {
             "ok": True, "status": "won", "task": task, "is_correct": True,
             "reward_xp": reward_xp, "reward_coins": reward_coins,
             "first_win": first_win, "new_level": user.level,
-            "premium_active": premium,
+            "premium_active": premium and first_win,
+            "practice": not first_win,
         }
 
     if fight.hearts <= 0:

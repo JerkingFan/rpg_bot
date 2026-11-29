@@ -771,7 +771,10 @@
         <button class="btn btn-soft" data-action="teacher-seed">🌱 Дополнить базу</button>
         <button class="btn btn-ghost" data-action="teacher-export-students">⬇️ Ученики CSV</button>
         <button class="btn btn-ghost" data-action="teacher-export-reviews">⬇️ Ответы CSV</button>
+        <button class="btn btn-ghost" data-action="teacher-backup">💾 Скачать бэкап</button>
+        <button class="btn btn-ghost" data-action="teacher-integrity">🧪 Проверить базу</button>
       </div>
+      ${o.backup ? `<div class="teacher-hint mt12">Резервных копий: ${o.backup.count}. Последняя: ${o.backup.latest_at ? esc(new Date(o.backup.latest_at).toLocaleString("ru-RU")) : "—"}. Копии создаются ежедневно и при каждом запуске.</div>` : `<div class="teacher-hint mt12">Резервных копий пока нет — они появятся после первого запуска.</div>`}
       <div class="teacher-hint mt12">Табло обновляется само каждые 30 секунд. Импорт и наполнение только добавляют данные и не трогают прогресс.</div>
     `;
   }
@@ -1557,8 +1560,20 @@
 
   // ── Экспорт CSV ──
 
-  async function downloadCsv(path, filename) {
+  async function checkBackupStatus() {
     try {
+      const status = await api("/api/teacher/backup/status");
+      if (status.ok) {
+        toast(`База цела. Резервных копий: ${status.count}`, "good");
+      } else {
+        toast(`Проверка базы: ${status.integrity}`, "bad");
+      }
+    } catch (error) {
+      toast(error.message, "bad");
+    }
+  }
+
+  async function downloadCsv(path, filename) {    try {
       const response = await fetch(path, { headers: headers() });
       if (!response.ok) {
         let detail = "Не удалось скачать файл";
@@ -1982,8 +1997,10 @@
           <div class="card center">
             <div style="font-size:44px">🏆</div>
             <h3>Победа</h3>
-            <p class="muted">+${result.reward?.xp || 0} XP, +${result.reward?.coins || 0} 🪶</p>
-            ${result.reward?.first_win === false ? '<p class="small muted">Повторная победа: награда меньше.</p>' : ""}
+            <p class="muted">${result.reward?.practice
+              ? "Тренировочная победа: +0 XP, +0 🪶"
+              : `+${result.reward?.xp || 0} XP, +${result.reward?.coins || 0} 🪶`}</p>
+            ${result.reward?.practice ? '<p class="small muted">Повторная победа даёт только мастерство темы. XP и пепел не начисляются — так босса нельзя фармить.</p>' : ""}
             <button class="btn btn-primary btn-block mt12" data-action="close-modal">Забрать награду</button>
           </div>
         `;
@@ -2055,6 +2072,8 @@
     if (action === "teacher-student-filter") return changeStudentFilter(target.dataset.filter);
     if (action === "teacher-export-students") return downloadCsv("/api/teacher/export/students.csv", "students.csv");
     if (action === "teacher-export-reviews") return downloadCsv("/api/teacher/export/reviews.csv", "reviews.csv");
+    if (action === "teacher-backup") return downloadCsv("/api/teacher/backup", "reborn-backup.db");
+    if (action === "teacher-integrity") return checkBackupStatus();
   }
 
   async function onModalClick(event) {

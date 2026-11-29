@@ -7,6 +7,7 @@ from aiogram.types import FSInputFile
 from database.base import async_session
 from database.models import User, Task, DailyAssignment
 from services.latex_renderer import render_latex
+from services.locks import user_lock
 from utils.time import local_today
 
 TASKS_PER_DAY = 3
@@ -22,11 +23,25 @@ def _difficulty_chain(user_diff: str) -> list[str]:
 
 
 async def assign_daily_tasks(bot: Bot | None, user_id: int, *, notify: bool = True) -> int:
+    async with user_lock(user_id):
+        return await _assign_daily_tasks_locked(bot, user_id, notify=notify)
+
+
+async def _assign_daily_tasks_locked(bot: Bot | None, user_id: int, *, notify: bool = True) -> int:
     today = local_today()
 
     async with async_session() as session:
         user = await session.get(User, user_id)
         if not user:
+            return 0
+
+        today_count = (await session.execute(
+            select(func.count()).select_from(DailyAssignment).where(
+                DailyAssignment.user_id == user_id,
+                DailyAssignment.assigned_date == today,
+            )
+        )).scalar() or 0
+        if today_count >= TASKS_PER_DAY:
             return 0
 
         seen_result = await session.execute(
@@ -54,7 +69,7 @@ async def assign_daily_tasks(bot: Bot | None, user_id: int, *, notify: bool = Tr
         )
         debt_assignments = list(debt_result.scalars().all())
 
-        remaining = TASKS_PER_DAY - len(debt_assignments)
+        remaining = max(0, TASKS_PER_DAY - today_count - len(debt_assignments))
         new_tasks: list[Task] = []
 
         # 1) новые задачи по «правильной» сложности, случайно

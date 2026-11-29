@@ -8,6 +8,7 @@ load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 ADMIN_IDS = [int(x) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip()]
 DAILY_TASK_TIME = os.getenv("DAILY_TASK_TIME", "18:00")
+BACKUP_TIME = os.getenv("BACKUP_TIME", "04:00")
 TIMEZONE = os.getenv("TIMEZONE", "Europe/Minsk")
 
 # Mini App: bothost отдаёт его по HTTPS-домену и передаёт порт в PORT.

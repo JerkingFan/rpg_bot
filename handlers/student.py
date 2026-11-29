@@ -333,7 +333,10 @@ async def process_answer(message: Message, state: FSMContext):
 
         # Задача без эталона: не даём XP, отправляем учителю.
         if not (task.answer or "").strip():
-            await submit_for_review(session, user, a, task, student_raw)
+            submitted = await submit_for_review(session, user, a, task, student_raw)
+            if not submitted:
+                await message.answer("Это задание уже закрыто.")
+                return
             await session.commit()
             await _notify_admins(
                 message.bot,
@@ -353,6 +356,9 @@ async def process_answer(message: Message, state: FSMContext):
 
         if is_correct:
             result = await complete_task(session, user, task, a)
+            if result.get("already_completed"):
+                await message.answer("Это задание уже закрыто.")
+                return
             await session.commit()
             feedback = "\n".join(_result_lines(result, a))
             _task_feedback_edit(message, feedback)
@@ -362,6 +368,9 @@ async def process_answer(message: Message, state: FSMContext):
         result = await register_wrong_attempt(
             session, user, a, task, student_raw, max_attempts=1,
         )
+        if result.get("already_completed"):
+            await message.answer("Это задание уже закрыто.")
+            return
         await session.commit()
 
         if not result["final"]:
@@ -541,13 +550,18 @@ async def process_boss_answer(message: Message, state: FSMContext):
         status = result["status"]
         if status == "won":
             await state.clear()
-            lines = [
-                "🏆 <b>Босс повержен!</b>",
-                f"+{result['reward_xp']} XP, +{result['reward_coins']} 🪶",
-            ]
-            if not result.get("first_win"):
-                lines.append("Повторная победа: награда меньше.")
-            lines.append("Мастерство темы выросло.")
+            if result.get("first_win"):
+                lines = [
+                    "🏆 <b>Босс повержен!</b>",
+                    f"+{result['reward_xp']} XP, +{result['reward_coins']} 🪶",
+                    "Мастерство темы выросло.",
+                ]
+            else:
+                lines = [
+                    "🏆 <b>Босс снова повержен!</b>",
+                    "Повторная победа — это тренировка: XP и пепел не начисляются, "
+                    "но мастерство темы растёт.",
+                ]
             await message.answer("\n".join(lines), parse_mode="HTML")
             return
 
