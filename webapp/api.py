@@ -47,17 +47,21 @@ from services.rpg import (
     buy_item,
     complete_task,
     ensure_daily_reset,
+    ensure_week_reset,
     get_daily_quest,
     map_data,
     premium_active,
     premium_days_left,
     rank_for_level,
+    rank_progress,
     register_wrong_attempt,
     start_boss,
     submit_for_review,
     use_hint,
+    week_start_for,
+    wrong_penalty_xp,
 )
-from utils.time import local_today
+from utils.time import local_today, utcnow
 from webapp.deps import current_user_id, is_teacher
 from webapp.deps import require_user as _require_user
 from webapp.teacher import router as teacher_router
@@ -71,16 +75,24 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 class AnswerIn(BaseModel):
     answer: str = Field(min_length=1, max_length=1000)
+    seconds: int | None = Field(default=None, ge=0, le=7200)
 
 
 class BuyIn(BaseModel):
     code: str = Field(min_length=1, max_length=50)
 
 
+class NotifyIn(BaseModel):
+    notify_enabled: bool = True
+    quiet_from: int = Field(0, ge=0, le=23)
+    quiet_to: int = Field(0, ge=0, le=23)
+
+
 # ─────────────────────────── Сериализация ───────────────────────────
 
 def _user_stats(user: User) -> dict:
     rank = rank_for_level(user.level)
+    rank_meta = rank_progress(user)
     return {
         "id": user.id,
         "username": user.username,
@@ -90,6 +102,8 @@ def _user_stats(user: User) -> dict:
         "rank_icon": RANK_ICONS.get(rank, "🌑"),
         "xp_in_level": user.xp % LEVEL_UP_XP,
         "xp_for_level": LEVEL_UP_XP,
+        **rank_meta,
+        "week_xp": user.week_xp or 0,
         "coins": user.coins,
         "streak": user.streak,
         "daily_xp": user.daily_xp,
@@ -99,6 +113,9 @@ def _user_stats(user: User) -> dict:
         "premium_active": premium_active(user),
         "premium_until": user.premium_until.isoformat() if user.premium_until else None,
         "premium_days_left": premium_days_left(user),
+        "notify_enabled": bool(user.notify_enabled),
+        "quiet_from": int(user.quiet_from or 0),
+        "quiet_to": int(user.quiet_to or 0),
     }
 
 
@@ -128,6 +145,7 @@ def _task_payload(assignment: DailyAssignment, task: Task) -> dict:
         "assigned_date": assignment.assigned_date.isoformat(),
         "used_hint": assignment.used_hint,
         "penalty_xp": assignment.penalty_xp or 0,
+        "penalty_preview": wrong_penalty_xp(task),
         "hint": task.hint if assignment.used_hint else None,
         "correct_answer": task.answer if assignment.is_completed else None,
         "student_answer": assignment.student_answer,
@@ -161,6 +179,63 @@ def _fight_payload(fight: BossFight) -> dict:
 
 def _inventory_map(rows) -> dict[str, int]:
     return {code: qty for code, qty in rows}
+
+
+async def _week_leaderboard_payload(session: AsyncSession, user: User) -> dict:
+    """Недельный топ. Считается по week_xp, старые недели дают 0."""
+    ensure_week_reset(user)
+    monday = week_start_for()
+    roster = list((await session.execute(
+        select(
+            User.id, User.username, User.xp, User.level,
+            User.week_xp, User.week_start,
+        ).where(User.role == "student")
+    )).all())
+    values = {
+        row.id: (row.week_xp if row.week_start == monday else 0)
+        for row in roster
+    }
+    values[user.id] = user.week_xp or 0
+    ranked = sorted(
+        roster,
+        key=lambda row: (-values[row.id], -row.xp, row.id),
+    )
+    place = next(
+        (index + 1 for index, row in enumerate(ranked) if row.id == user.id),
+        None,
+    )
+    report = None
+    if place:
+        above = ranked[place - 2] if place > 1 else None
+        report = {
+            "place": place,
+            "total": len(ranked),
+            "week_xp": values[user.id],
+            "next_place": place - 1 if above else None,
+            "next_username": above.username if above else None,
+            "gap_xp": (
+                max(0, values[above.id] - values[user.id] + 1)
+                if above else 0
+            ),
+            "leader_xp": values[ranked[0].id],
+        }
+    return {
+        "week_start": monday.isoformat(),
+        "report": report,
+        "top": [
+            {
+                "id": row.id,
+                "username": row.username,
+                "week_xp": values[row.id],
+                "xp": row.xp,
+                "level": row.level,
+                "place": index + 1,
+                "is_me": row.id == user.id,
+            }
+            for index, row in enumerate(ranked[:10])
+        ],
+    }
+
 
 
 # ─────────────────────────── Данные ───────────────────────────
@@ -224,6 +299,7 @@ async def _me_payload(session: AsyncSession, user: User) -> dict:
         select(func.count()).select_from(DailyAssignment).where(
             DailyAssignment.user_id == user.id,
             DailyAssignment.is_completed.is_(False),
+            DailyAssignment.forgiven.is_(False),
             DailyAssignment.assigned_date < today,
         )
     )).scalar() or 0
@@ -248,11 +324,15 @@ async def _me_payload(session: AsyncSession, user: User) -> dict:
     cosmetics = {"frame": frame, "star": "avatar_star" in owned_codes}
 
     daily_report = None
+    week_report = None
+    week_top: list[dict] = []
     if user.role == "student":
+        ensure_week_reset(user)
         roster = list((await session.execute(
             select(
                 User.id, User.username, User.daily_xp, User.xp,
-                User.daily_reset_date,
+                User.daily_reset_date, User.week_xp, User.week_start,
+                User.level,
             ).where(User.role == "student")
         )).all())
         today_xp = {
@@ -280,6 +360,10 @@ async def _me_payload(session: AsyncSession, user: User) -> dict:
                 "leader_xp": today_xp[ranked[0].id],
             }
 
+        week = await _week_leaderboard_payload(session, user)
+        week_report = week["report"]
+        week_top = week["top"]
+
     await session.commit()
 
     return {
@@ -290,6 +374,8 @@ async def _me_payload(session: AsyncSession, user: User) -> dict:
         "achievements": achievements,
         "cosmetics": cosmetics,
         "daily_report": daily_report,
+        "week_report": week_report,
+        "week_top": week_top,
         "quest": {
             "title": quest.title,
             "description": quest.description,
@@ -317,6 +403,7 @@ async def _tasks_payload(session: AsyncSession, user_id: int) -> list[dict]:
         .join(Task, Task.id == DailyAssignment.task_id)
         .where(
             DailyAssignment.user_id == user_id,
+            DailyAssignment.forgiven.is_(False),
             or_(
                 DailyAssignment.assigned_date == today,
                 (
@@ -425,6 +512,161 @@ def create_app(bot: Bot | None = None) -> FastAPI:
             await session.commit()
             return {"tasks": tasks}
 
+    @app.get("/api/leaderboard")
+    async def api_leaderboard(user_id: int = Depends(current_user_id)):
+        async with async_session() as session:
+            user = await _require_user(session, user_id)
+            data = await _week_leaderboard_payload(session, user)
+            await session.commit()
+            return data
+
+    @app.get("/api/settings/notifications")
+    async def api_notifications(user_id: int = Depends(current_user_id)):
+        async with async_session() as session:
+            user = await _require_user(session, user_id)
+            return {
+                "notify_enabled": bool(user.notify_enabled),
+                "quiet_from": int(user.quiet_from or 0),
+                "quiet_to": int(user.quiet_to or 0),
+            }
+
+    @app.post("/api/settings/notifications")
+    async def api_save_notifications(
+        body: NotifyIn,
+        user_id: int = Depends(current_user_id),
+    ):
+        async with async_session() as session:
+            user = await _require_user(session, user_id)
+            user.notify_enabled = body.notify_enabled
+            user.quiet_from = body.quiet_from
+            user.quiet_to = body.quiet_to
+            await session.commit()
+            return {
+                "ok": True,
+                "notify_enabled": bool(user.notify_enabled),
+                "quiet_from": int(user.quiet_from or 0),
+                "quiet_to": int(user.quiet_to or 0),
+            }
+
+    @app.get("/api/mistakes")
+    async def api_mistakes(
+        limit: int = Query(50, ge=1, le=200),
+        user_id: int = Depends(current_user_id),
+    ):
+        async with async_session() as session:
+            user = await _require_user(session, user_id)
+            rows = (await session.execute(
+                select(DailyAssignment, Task, Topic)
+                .join(Task, Task.id == DailyAssignment.task_id)
+                .join(Topic, Topic.id == Task.topic_id)
+                .where(
+                    DailyAssignment.user_id == user.id,
+                    DailyAssignment.is_completed.is_(True),
+                    DailyAssignment.is_correct.is_(False),
+                )
+                .order_by(DailyAssignment.answered_at.desc())
+                .limit(limit)
+            )).all()
+            total = (await session.execute(
+                select(func.count()).select_from(DailyAssignment).where(
+                    DailyAssignment.user_id == user.id,
+                    DailyAssignment.is_completed.is_(True),
+                    DailyAssignment.is_correct.is_(False),
+                )
+            )).scalar() or 0
+            unreviewed = (await session.execute(
+                select(func.count()).select_from(DailyAssignment).where(
+                    DailyAssignment.user_id == user.id,
+                    DailyAssignment.is_completed.is_(True),
+                    DailyAssignment.is_correct.is_(False),
+                    DailyAssignment.reviewed_at.is_(None),
+                )
+            )).scalar() or 0
+            return {
+                "total": total,
+                "unreviewed": unreviewed,
+                "items": [
+                    {
+                        "id": assignment.id,
+                        "task_id": task.id,
+                        "text": task.text,
+                        "topic": topic.title,
+                        "difficulty": task.difficulty,
+                        "skill": task.skill,
+                        "student_answer": assignment.student_answer,
+                        "correct_answer": task.answer,
+                        "assigned_date": assignment.assigned_date.isoformat(),
+                        "answered_at": (
+                            assignment.answered_at.isoformat()
+                            if assignment.answered_at else None
+                        ),
+                        "reviewed": assignment.reviewed_at is not None,
+                    }
+                    for assignment, task, topic in rows
+                ],
+            }
+
+    @app.post("/api/mistakes/{assignment_id}/practice")
+    async def api_practice_mistake(
+        assignment_id: int,
+        body: AnswerIn,
+        user_id: int = Depends(current_user_id),
+    ):
+        answer = body.answer.strip()
+        if not answer:
+            raise HTTPException(status_code=400, detail="Ответ пустой")
+        async with async_session() as session:
+            user = await _require_user(session, user_id)
+            assignment = await session.get(DailyAssignment, assignment_id)
+            if (
+                not assignment
+                or assignment.user_id != user.id
+                or assignment.is_correct is not False
+            ):
+                raise HTTPException(status_code=404, detail="Ошибка не найдена")
+            task = await session.get(Task, assignment.task_id)
+            if not task or not (task.answer or "").strip():
+                raise HTTPException(
+                    status_code=400,
+                    detail="У этого задания нет эталонного ответа",
+                )
+            is_correct, _reason = check_answer(answer, task.answer or "")
+            if is_correct:
+                assignment.reviewed_at = utcnow()
+            await session.commit()
+            return {
+                "correct": is_correct,
+                "correct_answer": task.answer,
+                "reviewed": is_correct,
+                "reward_xp": 0,
+                "reward_coins": 0,
+                "message": (
+                    "Верно! Ошибка разобрана. Наград нет — это тренировка."
+                    if is_correct
+                    else "Пока мимо. Разбери решение и попробуй ещё раз."
+                ),
+            }
+
+    @app.post("/api/mistakes/{assignment_id}/reviewed")
+    async def api_mark_mistake_reviewed(
+        assignment_id: int,
+        user_id: int = Depends(current_user_id),
+    ):
+        async with async_session() as session:
+            user = await _require_user(session, user_id)
+            assignment = await session.get(DailyAssignment, assignment_id)
+            if (
+                not assignment
+                or assignment.user_id != user.id
+                or assignment.is_correct is not False
+            ):
+                raise HTTPException(status_code=404, detail="Ошибка не найдена")
+            if assignment.reviewed_at is None:
+                assignment.reviewed_at = utcnow()
+                await session.commit()
+            return {"ok": True, "reviewed": True}
+
+
     @app.post("/api/tasks/{assignment_id}/answer")
     async def api_answer(
         assignment_id: int,
@@ -453,6 +695,8 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                 )
                 if not submitted:
                     raise HTTPException(status_code=409, detail="Задание уже закрыто")
+                if body.seconds is not None:
+                    assignment.time_spent_seconds = body.seconds
                 await session.commit()
                 return {
                     "status": "review",
@@ -465,6 +709,8 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                 result = await complete_task(session, user, task, assignment)
                 if result.get("already_completed"):
                     raise HTTPException(status_code=409, detail="Задание уже закрыто")
+                if body.seconds is not None:
+                    assignment.time_spent_seconds = body.seconds
                 await session.commit()
                 return {
                     "status": "correct",
@@ -490,6 +736,8 @@ def create_app(bot: Bot | None = None) -> FastAPI:
             )
             if result.get("already_completed"):
                 raise HTTPException(status_code=409, detail="Задание уже закрыто")
+            if body.seconds is not None:
+                assignment.time_spent_seconds = body.seconds
             await session.commit()
             return {
                 "status": "wrong",

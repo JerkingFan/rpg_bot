@@ -23,6 +23,11 @@ _COLUMNS: dict[str, dict[str, str]] = {
         "premium_until": "DATETIME",
         "notify_date": "DATE",
         "notify_count": "INTEGER NOT NULL DEFAULT 0",
+        "notify_enabled": "BOOLEAN NOT NULL DEFAULT 1",
+        "quiet_from": "INTEGER NOT NULL DEFAULT 0",
+        "quiet_to": "INTEGER NOT NULL DEFAULT 0",
+        "week_xp": "INTEGER NOT NULL DEFAULT 0",
+        "week_start": "DATE",
     },
     "topics": {
         "lore": "TEXT",
@@ -41,6 +46,9 @@ _COLUMNS: dict[str, dict[str, str]] = {
         "used_hint": "BOOLEAN NOT NULL DEFAULT 0",
         "manually_accepted": "BOOLEAN NOT NULL DEFAULT 0",
         "penalty_xp": "INTEGER NOT NULL DEFAULT 0",
+        "reviewed_at": "DATETIME",
+        "forgiven": "BOOLEAN NOT NULL DEFAULT 0",
+        "time_spent_seconds": "INTEGER",
     },
     "completed_tasks": {
         "attempts": "INTEGER NOT NULL DEFAULT 1",

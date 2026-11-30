@@ -1004,3 +1004,119 @@ body[data-theme="light"] {
   font-size: 11px;
   line-height: 1;
 }
+
+/* ─────────────────────────── Ранг, неделя и книга пепла ─────────────────────────── */
+
+.rank-progress { position: relative; z-index: 1; }
+.rank-progress .xp-line { margin: 10px 0 5px; }
+.bar.rank { height: 6px; }
+.bar.rank > i {
+  background: linear-gradient(90deg, var(--accent-2), #f3dfa8);
+  box-shadow: 0 0 10px rgba(201, 164, 92, 0.35);
+}
+.rank-max {
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent-2);
+  position: relative;
+  z-index: 1;
+}
+.hero-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; position: relative; z-index: 1; }
+.chip-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--card-2);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 7px 11px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chip-btn:active { transform: scale(0.98); }
+
+.week-card { margin-top: 12px; }
+.week-list { margin-top: 10px; display: grid; gap: 6px; }
+.week-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.week-row.me { border-color: var(--border-strong); background: rgba(201, 164, 92, 0.1); }
+.week-place { width: 24px; text-align: center; font-weight: 800; }
+.week-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.week-xp { font-weight: 800; color: var(--accent-2); white-space: nowrap; }
+
+.mistake-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.mistake-card .ico { font-size: 26px; }
+.mistake-card .grow { flex: 1; min-width: 0; }
+.mistake-card b { display: block; }
+.mistake-card small { color: var(--muted); }
+.mistake-card .arrow { color: var(--accent-2); font-size: 20px; }
+.mistake-item + .mistake-item { margin-top: 10px; }
+.mistake-answer { margin-top: 8px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.mistake-answer code { color: var(--text); }
+.attempt-hint { margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--warn); }
+
+/* ─────────────────────────── Онбординг ─────────────────────────── */
+
+.onboarding { text-align: center; padding: 8px 4px 2px; }
+.onboarding-emoji { font-size: 52px; line-height: 1.1; }
+.onboarding h2 {
+  margin: 8px 0 6px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 0.02em;
+}
+.onboarding p { color: var(--muted); font-size: 14px; line-height: 1.55; }
+.onboarding-dots { display: flex; justify-content: center; gap: 6px; margin: 16px 0; }
+.onboarding-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  opacity: 0.45;
+}
+.onboarding-dots i.active { opacity: 1; background: var(--accent-2); }
+
+/* ─────────────────────────── Аналитика учителя ─────────────────────────── */
+
+.recommendation { border-color: var(--border-strong); }
+.heat-row .grow { min-width: 0; flex: 1; }
+.heat-bar {
+  height: 7px;
+  margin: 6px 0;
+  border-radius: 999px;
+  background: rgba(143, 135, 124, 0.18);
+  overflow: hidden;
+}
+.heat-bar > i { display: block; height: 100%; border-radius: inherit; }
+.heat-bar > i.cool { background: var(--good); }
+.heat-bar > i.warm { background: var(--warn); }
+.heat-bar > i.hot { background: var(--bad); }
+.import-sample {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.import-sample small { display: block; color: var(--muted); }
+.teacher-row small.bad { color: var(--bad); }

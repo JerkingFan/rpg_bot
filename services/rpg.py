@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import html
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -117,6 +117,49 @@ def rank_for_level(level: int) -> str:
     return title
 
 
+def next_rank_info(level: int) -> tuple[str | None, int | None, int | None]:
+    """Следующий ранг и минимальный уровень для него.
+
+    Возвращает (название, уровень, минимальный уровень текущего ранга).
+    Для максимального ранга — (None, None, минимальный уровень).
+    """
+    current_min = RANKS[0][0]
+    for min_level, title in RANKS:
+        if level >= min_level:
+            current_min = min_level
+        else:
+            return title, min_level, current_min
+    return None, None, current_min
+
+
+def rank_progress(user: User) -> dict:
+    """Сколько XP осталось до следующего ранга и процент пути."""
+    next_title, next_level, current_min = next_rank_info(user.level)
+    xp_in_level = user.xp % LEVEL_UP_XP
+    if next_level is None:
+        return {
+            "next_rank": None,
+            "next_rank_icon": None,
+            "next_rank_level": None,
+            "xp_to_next_rank": 0,
+            "rank_progress": 100,
+        }
+    levels_span = max(1, next_level - current_min)
+    levels_done = (user.level - current_min) + xp_in_level / LEVEL_UP_XP
+    return {
+        "next_rank": next_title,
+        "next_rank_icon": RANK_ICONS.get(next_title, "✨"),
+        "next_rank_level": next_level,
+        "xp_to_next_rank": max(
+            0,
+            (next_level - user.level) * LEVEL_UP_XP - xp_in_level,
+        ),
+        "rank_progress": max(
+            0, min(100, int(round(levels_done / levels_span * 100))),
+        ),
+    }
+
+
 def xp_bar(xp: int, width: int = 10) -> str:
     in_level = xp % LEVEL_UP_XP
     filled = min(width, in_level * width // LEVEL_UP_XP)
@@ -135,6 +178,20 @@ def ensure_daily_reset(user: User) -> None:
         user.daily_reset_date = today
         user.daily_xp = 0
         user.daily_coins = 0
+    ensure_week_reset(user)
+
+
+def week_start_for(day=None) -> date:
+    day = day or local_today()
+    return day - timedelta(days=day.weekday())
+
+
+def ensure_week_reset(user: User) -> None:
+    """Недельный XP сбрасывается в понедельник, не трогая общий XP."""
+    monday = week_start_for()
+    if user.week_start != monday:
+        user.week_start = monday
+        user.week_xp = 0
 
 
 async def _first_clear(session: AsyncSession, user_id: int, task_id: int) -> bool:
@@ -275,6 +332,7 @@ async def progress_daily_quest(session: AsyncSession, user: User, amount: int = 
     user.coins += quest.reward_coins
     user.daily_xp += quest.reward_xp
     user.daily_coins += quest.reward_coins
+    user.week_xp += quest.reward_xp
     await check_and_apply_level_up(user)
     return {
         "title": quest.title,
@@ -449,6 +507,7 @@ async def _complete_task_locked(
     level_before = user.level
     user.xp += xp
     user.daily_xp += xp
+    user.week_xp += xp
     user.coins += coins
     user.daily_coins += coins
 
@@ -569,6 +628,7 @@ async def _register_wrong_attempt_locked(
         if penalty:
             user.xp -= penalty
             user.daily_xp = max(0, user.daily_xp - penalty)
+            user.week_xp = max(0, user.week_xp - penalty)
         assignment.penalty_xp = penalty
 
     await _register_topic_attempt(
@@ -630,6 +690,7 @@ async def _award_bonus_locked(session: AsyncSession, user: User, xp: int = 0, co
     level_before = user.level
     user.xp += max(0, xp)
     user.coins += max(0, coins)
+    user.week_xp += max(0, xp)
     await check_and_apply_level_up(user)
     return {"xp": xp, "coins": coins, "leveled_up": user.level > level_before, "new_level": user.level}
 
@@ -727,6 +788,7 @@ async def _answer_boss_locked(
 ) -> dict:
     if fight.status != "active":
         return {"ok": False, "error": "Этот бой уже завершён."}
+    ensure_daily_reset(user)
 
     task = await boss_current_task(session, fight)
     if task is None:
@@ -755,6 +817,7 @@ async def _answer_boss_locked(
                 reward_xp = int(reward_xp * PREMIUM_XP_MULTIPLIER)
             user.xp += reward_xp
             user.coins += reward_coins
+            user.week_xp += reward_xp
             await _add_skill_xp(
                 session, user.id,
                 skill_for_topic((await session.get(Topic, fight.topic_id)).title),

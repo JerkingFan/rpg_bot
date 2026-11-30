@@ -5,12 +5,20 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from aiogram import Bot
 from sqlalchemy import func, select
 
-from config import BACKUP_TIME, DAILY_TASK_TIME, ADMIN_IDS, TIMEZONE
+from config import (
+    ADMIN_IDS,
+    BACKUP_TIME,
+    DAILY_TASK_TIME,
+    DIGEST_DAY,
+    DIGEST_TIME,
+    TIMEZONE,
+)
 from database.backup import backup_sqlite_db, check_sqlite_integrity
 from database.base import async_session
 from database.models import DailyAssignment, User
 from services.daily_tasks import assign_daily_tasks
-from utils.time import local_today
+from services.digest import build_weekly_digest
+from utils.time import in_quiet_hours, local_now, local_today
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone=TIMEZONE)
@@ -39,6 +47,15 @@ def _reminder_times() -> list[tuple[int, int]]:
     return result
 
 
+def _quiet_now(user: User) -> bool:
+    """Тихие часы пользователя относительно локального времени."""
+    return in_quiet_hours(
+        local_now().hour,
+        int(user.quiet_from or 0),
+        int(user.quiet_to or 0),
+    )
+
+
 async def _send_reminders(bot: Bot, slot: int) -> None:
     today = local_today()
     async with async_session() as session:
@@ -57,6 +74,12 @@ async def _send_reminders(bot: Bot, slot: int) -> None:
                 if user.notify_date != today:
                     user.notify_date = today
                     user.notify_count = 0
+
+                # Пользователь выключил напоминания или сейчас тихие часы.
+                if not user.notify_enabled or _quiet_now(user):
+                    await session.commit()
+                    continue
+
                 if user.notify_count >= 2:
                     await session.commit()
                     continue
@@ -106,10 +129,20 @@ def setup_scheduler(bot: Bot):
             if ADMIN_IDS:
                 query = query.where(User.id.notin_(ADMIN_IDS))
             students = list((await session.execute(query)).scalars().all())
+            notify_map = {
+                student.id: (
+                    bool(student.notify_enabled) and not _quiet_now(student)
+                )
+                for student in students
+            }
 
         for student in students:
             try:
-                await assign_daily_tasks(bot, student.id)
+                await assign_daily_tasks(
+                    bot,
+                    student.id,
+                    notify=notify_map.get(student.id, True),
+                )
             except Exception as e:
                 logger.exception(f"Ошибка при выдаче ученику {student.id}: {e}")
 
@@ -147,9 +180,39 @@ def setup_scheduler(bot: Bot):
         if dest:
             logger.info("Ежедневная резервная копия: %s", dest)
 
+    digest_hour, digest_minute = map(int, DIGEST_TIME.split(":"))
+
+    @scheduler.scheduled_job(
+        "cron",
+        day_of_week=DIGEST_DAY,
+        hour=digest_hour,
+        minute=digest_minute,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=3600,
+    )
+    async def digest_job():
+        if not ADMIN_IDS:
+            logger.info("Дайджест пропущен: ADMIN_IDS не заданы")
+            return
+        try:
+            text = await build_weekly_digest()
+        except Exception as exc:
+            logger.exception("Не удалось собрать еженедельный дайджест: %s", exc)
+            return
+        for admin_id in ADMIN_IDS:
+            try:
+                await bot.send_message(admin_id, text, parse_mode="HTML")
+            except Exception as exc:
+                logger.exception(
+                    "Не удалось отправить дайджест админу %s: %s", admin_id, exc,
+                )
+
     scheduler.start()
     reminder_label = ", ".join(f"{h:02d}:{m:02d}" for h, m in _reminder_times())
     logger.info(
-        "Планировщик запущен. Выдача в %s, напоминания в %s, бэкап в %s (%s).",
-        DAILY_TASK_TIME, reminder_label, BACKUP_TIME, TIMEZONE,
+        "Планировщик запущен. Выдача в %s, напоминания в %s, бэкап в %s, "
+        "дайджест %s в %s (%s).",
+        DAILY_TASK_TIME, reminder_label, BACKUP_TIME,
+        DIGEST_DAY, DIGEST_TIME, TIMEZONE,
     )

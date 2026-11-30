@@ -44,8 +44,8 @@ from services.rpg import (
     skill_for_topic,
 )
 from services.seeder import seed_missing
-from services.tasks_importer import import_from_file
-from utils.time import local_today
+from services.tasks_importer import import_from_file, preview_import
+from utils.time import local_today, utcnow
 from webapp.deps import teacher_user_id
 
 logger = logging.getLogger(__name__)
@@ -79,6 +79,33 @@ class TopicIn(BaseModel):
 
 class ImportIn(BaseModel):
     content: str = Field(min_length=1, max_length=200_000)
+    default_topic: str | None = Field(default=None, max_length=300)
+    default_difficulty: Difficulty = "medium"
+    skip_existing: bool = False
+
+
+class ImportPreviewIn(BaseModel):
+    content: str = Field(min_length=1, max_length=200_000)
+    default_topic: str | None = Field(default=None, max_length=300)
+    default_difficulty: Difficulty = "medium"
+    skip_existing: bool = True
+
+
+class BulkLessonIn(BaseModel):
+    topic_id: int
+    difficulty: Difficulty = "medium"
+    student_ids: list[int] | None = None
+    assign: bool = False
+
+
+class BulkPremiumIn(BaseModel):
+    days: int = Field(7, ge=1, le=365)
+    student_ids: list[int] | None = None
+
+
+class BulkForgiveIn(BaseModel):
+    student_ids: list[int] | None = None
+    include_today: bool = False
 
 
 class BonusIn(BaseModel):
@@ -132,6 +159,7 @@ def _student_payload(
     today_wrong: int = 0,
     today_pending: int = 0,
     last_activity: datetime | None = None,
+    unreviewed_mistakes: int = 0,
 ) -> dict:
     return {
         "id": user.id,
@@ -158,6 +186,7 @@ def _student_payload(
         "today_correct": today_correct,
         "today_wrong": today_wrong,
         "today_pending": today_pending,
+        "unreviewed_mistakes": unreviewed_mistakes,
         "status": _board_status(today_total, today_completed),
         "last_activity": last_activity.isoformat() if last_activity else None,
     }
@@ -185,12 +214,21 @@ async def _student_metrics(session, today):
             func.sum(case(
                 (
                     DailyAssignment.is_completed.is_(False)
-                    & (DailyAssignment.assigned_date < today),
+                    & (DailyAssignment.assigned_date < today)
+                    & DailyAssignment.forgiven.is_(False),
                     1,
                 ),
                 else_=0,
             )).label("debt"),
             func.max(DailyAssignment.answered_at).label("last_activity"),
+            func.sum(case(
+                (
+                    DailyAssignment.is_correct.is_(False)
+                    & DailyAssignment.reviewed_at.is_(None),
+                    1,
+                ),
+                else_=0,
+            )).label("unreviewed"),
         ).group_by(DailyAssignment.user_id)
     )).all()
     return {row[0]: row for row in rows}
@@ -242,6 +280,7 @@ def _student_from_rows(
         pending=int(row[3] or 0) if row else 0,
         debt=int(row[4] or 0) if row else 0,
         last_activity=row[5] if row else None,
+        unreviewed_mistakes=int(row[6] or 0) if row else 0,
         today_total=int(trow[1] or 0) if trow else 0,
         today_completed=int(trow[2] or 0) if trow else 0,
         today_correct=int(trow[3] or 0) if trow else 0,
@@ -311,6 +350,15 @@ async def _get_topic(session, topic_id: int) -> Topic:
     if not topic:
         raise HTTPException(status_code=404, detail="Тема не найдена")
     return topic
+
+
+async def _target_student_ids(session, ids: list[int] | None) -> list[int]:
+    query = select(User.id).where(User.role == "student")
+    if ADMIN_IDS:
+        query = query.where(User.id.notin_(ADMIN_IDS))
+    if ids:
+        query = query.where(User.id.in_(ids))
+    return [row[0] for row in (await session.execute(query)).all()]
 
 
 # ─────────────────────────── Обзор ───────────────────────────
@@ -409,6 +457,32 @@ async def dashboard():
             -s["xp"],
         ))
 
+        now = utcnow()
+        stuck = []
+        for student in board:
+            if student["debt"] <= 0:
+                continue
+            last = (
+                datetime.fromisoformat(student["last_activity"])
+                if student["last_activity"] else None
+            )
+            days_inactive = (now - last).days if last else None
+            if last is not None and days_inactive is not None and days_inactive < 3:
+                continue
+            stuck.append({
+                "id": student["id"],
+                "username": student["username"],
+                "debt": student["debt"],
+                "topic_title": student["topic_title"],
+                "days_inactive": days_inactive,
+                "unreviewed_mistakes": student["unreviewed_mistakes"],
+            })
+        stuck.sort(key=lambda s: (
+            -(s["days_inactive"] or 9999),
+            -s["debt"],
+        ))
+        stuck = stuck[:8]
+
         week_rows = (await session.execute(
             select(
                 DailyAssignment.assigned_date,
@@ -479,6 +553,11 @@ async def dashboard():
         tasks_count = (await session.execute(
             select(func.count()).select_from(Task)
         )).scalar() or 0
+        avg_time = (await session.execute(
+            select(func.avg(DailyAssignment.time_spent_seconds)).where(
+                DailyAssignment.time_spent_seconds.isnot(None)
+            )
+        )).scalar()
         active_topic = (await session.execute(
             select(Topic).where(Topic.is_active.is_(True)).limit(1)
         )).scalar_one_or_none()
@@ -499,6 +578,7 @@ async def dashboard():
     today_wrong = sum(s["today_wrong"] for s in board)
     today_pending = sum(s["today_pending"] for s in board)
     debt_total = sum(s["debt"] for s in board)
+    unreviewed_total = sum(s["unreviewed_mistakes"] for s in board)
     active_today = sum(1 for s in board if s["today_completed"] > 0)
 
     top_students = sorted(
@@ -517,6 +597,8 @@ async def dashboard():
         "today_wrong": today_wrong,
         "today_pending": today_pending,
         "debt_total": debt_total,
+        "unreviewed_total": unreviewed_total,
+        "avg_time_seconds": round(float(avg_time)) if avg_time is not None else None,
         "active_today": active_today,
         "active_topic": (
             {"id": active_topic.id, "title": active_topic.title}
@@ -525,6 +607,7 @@ async def dashboard():
         "board": board,
         "week": week,
         "backup": backup,
+        "stuck": stuck,
         "weak_topics": [
             {
                 "id": row[0],
@@ -564,6 +647,187 @@ async def dashboard():
                 ),
             }
             for assignment, user, task in recent_rows
+        ],
+    }
+
+
+# ─────────────────────────── Аналитика ───────────────────────────
+
+@router.get("/analytics")
+async def analytics(days: int = Query(14, ge=1, le=90)):
+    today = local_today()
+    since = today - timedelta(days=days - 1)
+
+    async with async_session() as session:
+        wrong_expr = func.sum(case(
+            (DailyAssignment.is_correct.is_(False), 1), else_=0,
+        ))
+        correct_expr = func.sum(case(
+            (DailyAssignment.is_correct.is_(True), 1), else_=0,
+        ))
+        heat_rows = (await session.execute(
+            select(
+                Topic.id,
+                Topic.title,
+                func.count(),
+                correct_expr,
+                wrong_expr,
+            )
+            .join(Task, Task.topic_id == Topic.id)
+            .join(DailyAssignment, DailyAssignment.task_id == Task.id)
+            .where(
+                DailyAssignment.assigned_date >= since,
+                DailyAssignment.is_completed.is_(True),
+            )
+            .group_by(Topic.id)
+            .order_by(desc(wrong_expr))
+        )).all()
+
+        heatmap = []
+        for topic_id, title, total, correct, wrong in heat_rows:
+            total = int(total or 0)
+            correct = int(correct or 0)
+            wrong = int(wrong or 0)
+            heatmap.append({
+                "id": topic_id,
+                "title": title,
+                "total": total,
+                "correct": correct,
+                "wrong": wrong,
+                "wrong_rate": round(wrong / total * 100) if total else 0,
+            })
+
+        time_rows = (await session.execute(
+            select(
+                Task.difficulty,
+                func.avg(DailyAssignment.time_spent_seconds),
+                func.count(),
+            )
+            .join(DailyAssignment, DailyAssignment.task_id == Task.id)
+            .where(
+                DailyAssignment.time_spent_seconds.isnot(None),
+                DailyAssignment.assigned_date >= since,
+            )
+            .group_by(Task.difficulty)
+        )).all()
+        by_difficulty = [
+            {
+                "difficulty": difficulty,
+                "avg_seconds": round(float(avg_time)) if avg_time is not None else None,
+                "count": int(count or 0),
+            }
+            for difficulty, avg_time, count in time_rows
+        ]
+
+        avg_time = (await session.execute(
+            select(func.avg(DailyAssignment.time_spent_seconds)).where(
+                DailyAssignment.time_spent_seconds.isnot(None),
+                DailyAssignment.assigned_date >= since,
+            )
+        )).scalar()
+
+        unreviewed_rows = (await session.execute(
+            select(
+                User.id,
+                User.username,
+                func.count(),
+                func.max(DailyAssignment.answered_at),
+            )
+            .join(DailyAssignment, DailyAssignment.user_id == User.id)
+            .where(
+                DailyAssignment.is_correct.is_(False),
+                DailyAssignment.reviewed_at.is_(None),
+            )
+            .group_by(User.id)
+            .order_by(desc(func.count()))
+        )).all()
+
+        users_q = select(User).where(User.role == "student")
+        if ADMIN_IDS:
+            users_q = users_q.where(User.id.notin_(ADMIN_IDS))
+        users = list((await session.execute(users_q)).scalars().all())
+        topic_rows = (await session.execute(
+            select(Topic.id, Topic.title)
+        )).all()
+        topics = {topic_id: title for topic_id, title in topic_rows}
+        metrics = await _student_metrics(session, today)
+        today_metrics = await _today_metrics(session, today)
+        board = [
+            _student_from_rows(user, topics, metrics, today_metrics)
+            for user in users
+        ]
+
+    now = utcnow()
+    stuck = []
+    for student in board:
+        if student["debt"] <= 0:
+            continue
+        last = (
+            datetime.fromisoformat(student["last_activity"])
+            if student["last_activity"] else None
+        )
+        days_inactive = (now - last).days if last else None
+        if last is not None and days_inactive is not None and days_inactive < 3:
+            continue
+        stuck.append({
+            "id": student["id"],
+            "username": student["username"],
+            "debt": student["debt"],
+            "topic_title": student["topic_title"],
+            "days_inactive": days_inactive,
+            "unreviewed_mistakes": student["unreviewed_mistakes"],
+        })
+    stuck.sort(key=lambda s: (-(s["days_inactive"] or 9999), -s["debt"]))
+
+    recommendation = None
+    rated = [row for row in heatmap if row["total"] >= 3 and row["wrong"] > 0]
+    if rated:
+        worst = max(rated, key=lambda row: (row["wrong_rate"], row["wrong"]))
+        recommendation = {
+            "topic_id": worst["id"],
+            "title": worst["title"],
+            "wrong_rate": worst["wrong_rate"],
+            "wrong": worst["wrong"],
+            "total": worst["total"],
+            "text": (
+                f"Повторить тему «{worst['title']}»: "
+                f"{worst['wrong_rate']}% ошибок "
+                f"({worst['wrong']} из {worst['total']})."
+            ),
+        }
+    elif heatmap:
+        worst = max(heatmap, key=lambda row: (row["wrong"], row["wrong_rate"]))
+        if worst["wrong"] > 0:
+            recommendation = {
+                "topic_id": worst["id"],
+                "title": worst["title"],
+                "wrong_rate": worst["wrong_rate"],
+                "wrong": worst["wrong"],
+                "total": worst["total"],
+                "text": (
+                    f"В теме «{worst['title']}» больше всего ошибок: "
+                    f"{worst['wrong']}."
+                ),
+            }
+
+    return {
+        "days": days,
+        "since": since.isoformat(),
+        "heatmap": heatmap,
+        "avg_time_seconds": (
+            round(float(avg_time)) if avg_time is not None else None
+        ),
+        "by_difficulty": by_difficulty,
+        "stuck": stuck,
+        "recommendation": recommendation,
+        "unreviewed_mistakes": [
+            {
+                "id": user_id,
+                "username": username,
+                "count": int(count or 0),
+                "last_wrong_at": last.isoformat() if last else None,
+            }
+            for user_id, username, count, last in unreviewed_rows
         ],
     }
 
@@ -749,6 +1013,112 @@ async def assign_all(request: Request):
     }
 
 
+# ─────────────────────────── Массовые действия ───────────────────────────
+
+@router.post("/bulk/lesson")
+async def bulk_lesson(body: BulkLessonIn, request: Request):
+    async with async_session() as session:
+        topic = await _get_topic(session, body.topic_id)
+        topic_id = topic.id
+        topic_title = topic.title
+        student_ids = await _target_student_ids(session, body.student_ids)
+        if not student_ids:
+            return {"ok": True, "total": 0, "updated": 0, "assigned": 0}
+        await session.execute(
+            update(User)
+            .where(User.id.in_(student_ids))
+            .values(
+                current_topic_id=topic_id,
+                current_difficulty=body.difficulty,
+            )
+        )
+        session.add_all([
+            LessonSession(
+                user_id=student_id,
+                topic_id=topic_id,
+                difficulty=body.difficulty,
+            )
+            for student_id in student_ids
+        ])
+        await session.commit()
+
+    assigned = 0
+    if body.assign:
+        bot = getattr(request.app.state, "bot", None)
+        for student_id in student_ids:
+            try:
+                await assign_daily_tasks(bot, student_id, notify=False)
+                assigned += 1
+            except Exception:
+                logger.exception(
+                    "Массовая выдача: не удалось выдать задания %s", student_id,
+                )
+    return {
+        "ok": True,
+        "topic": {"id": topic_id, "title": topic_title},
+        "difficulty": body.difficulty,
+        "total": len(student_ids),
+        "updated": len(student_ids),
+        "assigned": assigned,
+    }
+
+
+@router.post("/bulk/premium")
+async def bulk_premium(body: BulkPremiumIn):
+    now = utcnow()
+    async with async_session() as session:
+        student_ids = await _target_student_ids(session, body.student_ids)
+        if not student_ids:
+            return {"ok": True, "total": 0, "updated": 0, "days": body.days}
+        users = list((await session.execute(
+            select(User).where(User.id.in_(student_ids))
+        )).scalars().all())
+        for user in users:
+            base = (
+                user.premium_until
+                if user.premium_until and user.premium_until > now
+                else now
+            )
+            user.premium_until = base + timedelta(days=body.days)
+        await session.commit()
+    return {
+        "ok": True,
+        "total": len(student_ids),
+        "updated": len(users),
+        "days": body.days,
+    }
+
+
+@router.post("/bulk/forgive")
+async def bulk_forgive(body: BulkForgiveIn):
+    today = local_today()
+    async with async_session() as session:
+        student_ids = await _target_student_ids(session, body.student_ids)
+        if not student_ids:
+            return {"ok": True, "total": 0, "forgiven": 0}
+        conditions = [
+            DailyAssignment.user_id.in_(student_ids),
+            DailyAssignment.is_completed.is_(False),
+            DailyAssignment.forgiven.is_(False),
+        ]
+        if body.include_today:
+            conditions.append(DailyAssignment.assigned_date <= today)
+        else:
+            conditions.append(DailyAssignment.assigned_date < today)
+        result = await session.execute(
+            update(DailyAssignment)
+            .where(*conditions)
+            .values(forgiven=True)
+        )
+        await session.commit()
+        forgiven = result.rowcount or 0
+    return {
+        "ok": True,
+        "total": len(student_ids),
+        "forgiven": forgiven,
+    }
+
+
 @router.post("/students/{student_id}/individual")
 async def individual_task(student_id: int, body: TaskIn):
     async with async_session() as session:
@@ -839,6 +1209,7 @@ async def broadcast(body: BroadcastIn, request: Request):
             rows = (await session.execute(
                 select(DailyAssignment.user_id).where(
                     DailyAssignment.is_completed.is_(False),
+                    DailyAssignment.forgiven.is_(False),
                     DailyAssignment.assigned_date < today,
                 ).distinct()
             )).all()
@@ -1305,9 +1676,35 @@ async def bonus_review(assignment_id: int, request: Request):
 
 # ─────────────────────────── Импорт и наполнение ───────────────────────────
 
+@router.post("/import/preview")
+async def import_preview(body: ImportPreviewIn):
+    return await preview_import(
+        body.content,
+        default_topic=body.default_topic,
+        default_difficulty=body.default_difficulty,
+        skip_existing=body.skip_existing,
+    )
+
+
+@router.post("/import/apply")
+async def import_apply(body: ImportIn):
+    stats = await import_from_file(
+        body.content,
+        skip_existing=body.skip_existing,
+        default_topic=body.default_topic,
+        default_difficulty=body.default_difficulty,
+    )
+    return stats
+
+
 @router.post("/import")
 async def import_tasks(body: ImportIn):
-    stats = await import_from_file(body.content)
+    stats = await import_from_file(
+        body.content,
+        skip_existing=body.skip_existing,
+        default_topic=body.default_topic,
+        default_difficulty=body.default_difficulty,
+    )
     return stats
 
 

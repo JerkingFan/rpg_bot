@@ -110,6 +110,7 @@ async def check_achievements(
         session.add(ua)
         if achievement.xp_bonus:
             user.xp += achievement.xp_bonus
+            user.week_xp = max(0, user.week_xp + achievement.xp_bonus)
         awarded.append(achievement)
 
     return awarded

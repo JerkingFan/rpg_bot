@@ -2,7 +2,7 @@ import html
 
 from aiogram import Router, F
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
 from sqlalchemy import select, update, func, desc, or_
 
@@ -825,8 +825,9 @@ async def cb_import_file(callback: CallbackQuery, state: FSMContext):
     await state.set_state(AdminStates.waiting_import_file)
     await callback.message.edit_text(
         "📥 <b>Импорт заданий</b>\n\n"
-        "Отправь .txt файл.\n\n"
-        "<b>Формат:</b>\n"
+        "Отправь .txt файл <b>или просто пришли текст заданий</b> сообщением — "
+        "бот сам разберёт его на задания и покажет предпросмотр.\n\n"
+        "<b>Строгий формат:</b>\n"
         "<pre>[topic] Математика | medium\n"
         "Найди $2x+3y$\n"
         "= 16\n"
@@ -836,11 +837,64 @@ async def cb_import_file(callback: CallbackQuery, state: FSMContext):
         "[individual] @username | Геометрия\n"
         "$S = \\pi r^2$\n"
         "= 28.26</pre>\n\n"
-        "Строка <code>= ответ</code> опциональна. "
-        "Сложность: <code>easy | medium | hard</code>, по умолчанию medium.",
+        "<b>Свободный формат:</b> просто список задач, пустая строка между "
+        "заданиями, ответ — строкой <code>= ответ</code> или "
+        "<code>Ответ: ...</code>. Сложность — <code>[easy]</code> / "
+        "<code>[medium]</code> / <code>[hard]</code> перед заданием.\n\n"
+        "Для свободного формата можно приложить тему подписью к файлу.",
         parse_mode="HTML",
     )
     await callback.answer()
+
+
+def _import_preview_text(stats: dict, topic_hint: str | None) -> str:
+    lines = [
+        "🔎 <b>Предпросмотр импорта</b>",
+        f"📚 Секций: <b>{stats['sections']}</b>",
+        f"📝 Заданий найдено: <b>{stats['tasks_total']}</b>",
+        f"➕ Новых: <b>{stats['tasks_new']}</b>",
+    ]
+    if topic_hint:
+        lines.append(f"🎯 Тема: <b>{html.escape(topic_hint)}</b>")
+    if stats["tasks_existing"]:
+        lines.append(f"♻️ Уже есть (пропустим): <b>{stats['tasks_existing']}</b>")
+    if stats["topics_new"]:
+        lines.append(f"🆕 Новых тем: <b>{stats['topics_new']}</b>")
+    if stats["individual_sections"]:
+        lines.append(
+            f"👤 Индивидуальных секций: <b>{stats['individual_sections']}</b>"
+        )
+    if stats["sample"]:
+        lines.append("\n<b>Примеры:</b>")
+        for index, item in enumerate(stats["sample"][:5], start=1):
+            text = html.escape(item["text"])
+            if len(text) > 140:
+                text = text[:137] + "…"
+            answer = (
+                f" → <code>{html.escape(item['answer'])}</code>"
+                if item.get("answer") else ""
+            )
+            lines.append(
+                f"{index}. [{html.escape(item['topic'])}] {text}{answer}"
+            )
+    if stats["errors"]:
+        lines.append("\n⚠️ <b>Проблемы:</b>")
+        lines.extend(f"• {html.escape(e)}" for e in stats["errors"][:5])
+    lines.append("\nПрименить импорт? Уже существующие задания будут пропущены.")
+    return "\n".join(lines)
+
+
+def _import_preview_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="✅ Импортировать",
+            callback_data="admin:import_apply",
+        )],
+        [InlineKeyboardButton(
+            text="✖️ Отмена",
+            callback_data="admin:import_cancel",
+        )],
+    ])
 
 
 @router.message(AdminStates.waiting_import_file, F.document)
@@ -858,18 +912,111 @@ async def process_import(message: Message, state: FSMContext):
     except UnicodeDecodeError:
         content = raw.decode("cp1251")
 
+    topic_hint = (message.caption or "").strip() or None
+    from services.tasks_importer import preview_import
+
+    stats = await preview_import(
+        content,
+        default_topic=topic_hint,
+        skip_existing=True,
+    )
+    await state.update_data(
+        import_content=content,
+        import_topic=topic_hint,
+    )
+    await message.answer(
+        _import_preview_text(stats, topic_hint),
+        reply_markup=_import_preview_kb(),
+        parse_mode="HTML",
+    )
+
+
+@router.message(AdminStates.waiting_import_file, F.text)
+async def process_import_text(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        return
+    if message.text.startswith("/"):
+        await message.answer(
+            "Импорт отменён. Открой админ-панель заново.",
+            reply_markup=admin_main_kb(),
+        )
+        await state.clear()
+        return
+
+    content = message.text
+    topic_hint = None
+    # Первая строка вида `[topic] Название` задаёт тему для свободного текста.
+    for line in content.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[topic]"):
+            topic_hint = stripped.split("]", 1)[1].split("|", 1)[0].strip()
+            break
+
+    from services.tasks_importer import preview_import
+
+    stats = await preview_import(
+        content,
+        default_topic=topic_hint or "Импорт из бота",
+        skip_existing=True,
+    )
+    await state.update_data(
+        import_content=content,
+        import_topic=topic_hint or "Импорт из бота",
+    )
+    await message.answer(
+        _import_preview_text(stats, topic_hint or "Импорт из бота"),
+        reply_markup=_import_preview_kb(),
+        parse_mode="HTML",
+    )
+
+
+@router.callback_query(F.data == "admin:import_apply")
+async def cb_import_apply(callback: CallbackQuery, state: FSMContext):
+    if not is_admin(callback.from_user.id):
+        return
+    data = await state.get_data()
+    content = data.get("import_content")
+    topic_hint = data.get("import_topic")
+    if not content:
+        await callback.answer("Нет данных для импорта", show_alert=True)
+        return
+
     from services.tasks_importer import import_from_file
-    stats = await import_from_file(content)
+
+    stats = await import_from_file(
+        content,
+        skip_existing=True,
+        default_topic=topic_hint,
+    )
     await state.clear()
 
     text = (
-        f"✅ Импорт готов\n"
-        f"📚 Тем создано: {stats['topics_created']}\n"
-        f"📝 Заданий: {stats['tasks_added']}"
+        "✅ <b>Импорт завершён</b>\n"
+        f"📚 Тем создано: <b>{stats['topics_created']}</b>\n"
+        f"📝 Заданий добавлено: <b>{stats['tasks_added']}</b>"
     )
+    if stats.get("tasks_skipped"):
+        text += f"\n♻️ Пропущено дублей: <b>{stats['tasks_skipped']}</b>"
     if stats["errors"]:
-        text += "\n⚠️ Ошибки:\n" + "\n".join(f"• {e}" for e in stats["errors"][:5])
-    await message.answer(text, reply_markup=admin_main_kb(), parse_mode="HTML")
+        text += "\n⚠️ Ошибки:\n" + "\n".join(
+            f"• {html.escape(e)}" for e in stats["errors"][:5]
+        )
+    await callback.message.edit_text(
+        text, reply_markup=admin_main_kb(), parse_mode="HTML",
+    )
+    await callback.answer("Готово")
+
+
+@router.callback_query(F.data == "admin:import_cancel")
+async def cb_import_cancel(callback: CallbackQuery, state: FSMContext):
+    if not is_admin(callback.from_user.id):
+        return
+    await state.clear()
+    await callback.message.edit_text(
+        "Импорт отменён.",
+        reply_markup=admin_main_kb(),
+    )
+    await callback.answer()
 
 
 @router.callback_query(F.data == "admin:seed_data")

@@ -35,6 +35,13 @@ class User(Base):
     premium_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     notify_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     notify_count: Mapped[int] = mapped_column(Integer, default=0)
+    notify_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    quiet_from: Mapped[int] = mapped_column(Integer, default=0)
+    quiet_to: Mapped[int] = mapped_column(Integer, default=0)
+
+    # Недельный прогресс: сбрасывается в понедельник, старые данные не трогаются.
+    week_xp: Mapped[int] = mapped_column(Integer, default=0)
+    week_start: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     current_topic: Mapped["Topic | None"] = relationship(foreign_keys=[current_topic_id])
     completed_tasks: Mapped[list["CompletedTask"]] = relationship(back_populates="user")
@@ -111,6 +118,9 @@ class DailyAssignment(Base):
     used_hint: Mapped[bool] = mapped_column(Boolean, default=False)
     manually_accepted: Mapped[bool] = mapped_column(Boolean, default=False)
     penalty_xp: Mapped[int] = mapped_column(Integer, default=0)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    forgiven: Mapped[bool] = mapped_column(Boolean, default=False)
+    time_spent_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="daily_assignments")
     task: Mapped["Task"] = relationship(back_populates="daily_assignments")

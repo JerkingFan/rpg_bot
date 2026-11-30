@@ -62,6 +62,7 @@ async def _assign_daily_tasks_locked(bot: Bot | None, user_id: int, *, notify: b
             .where(
                 DailyAssignment.user_id == user_id,
                 DailyAssignment.is_completed.is_(False),
+                DailyAssignment.forgiven.is_(False),
                 DailyAssignment.assigned_date < today,
             )
             .order_by(DailyAssignment.assigned_date)

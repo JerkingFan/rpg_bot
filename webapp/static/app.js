@@ -17,11 +17,14 @@
     map: null,
     shop: null,
     boss: null,
+    mistakes: null,
+    taskStart: {},
     loading: true,
     error: null,
     teacher: {
       section: "overview",
       dashboard: null,
+      analytics: null,
       students: [],
       studentQuery: "",
       studentFilter: "all",
@@ -77,6 +80,17 @@
   function pct(value, total) {
     if (!total) return 0;
     return Math.max(0, Math.min(100, Math.round((value / total) * 100)));
+  }
+
+  function formatSeconds(seconds) {
+    if (seconds === null || seconds === undefined || Number.isNaN(Number(seconds))) {
+      return "—";
+    }
+    const value = Math.max(0, Math.round(Number(seconds)));
+    if (value < 60) return `${value} с`;
+    const minutes = Math.floor(value / 60);
+    const rest = value % 60;
+    return rest ? `${minutes} мин ${rest} с` : `${minutes} мин`;
   }
 
   function haptic(kind) {
@@ -182,6 +196,7 @@
     }
     state.loading = false;
     render();
+    if (!state.error) maybeShowOnboarding();
   }
 
   async function refreshCore() {
@@ -283,10 +298,20 @@
         </div>
         <div class="xp-line"><span>XP</span><span>${user.xp_in_level} / ${user.xp_for_level}</span></div>
         <div class="bar"><i style="width:${xpPct}%"></i></div>
+        ${user.next_rank ? `
+          <div class="rank-progress">
+            <div class="xp-line"><span>До ${esc(rankIcon(user.next_rank))} ${esc(user.next_rank)}</span><span>${user.xp_to_next_rank} XP</span></div>
+            <div class="bar rank"><i style="width:${Math.max(2, user.rank_progress || 0)}%"></i></div>
+          </div>
+        ` : `<div class="rank-max">👑 Максимальный ранг достигнут</div>`}
         <div class="hero-stats">
           <div class="stat"><b>${user.coins}</b><span>пепел</span></div>
           <div class="stat"><b>${user.streak}</b><span>дней подряд</span></div>
-          <div class="stat"><b>${user.xp}</b><span>всего XP</span></div>
+          <div class="stat"><b>${user.week_xp || 0}</b><span>XP за неделю</span></div>
+        </div>
+        <div class="hero-links">
+          <button class="chip-btn" data-action="open-notifications">🔔 Напоминания</button>
+          <button class="chip-btn" data-action="open-mistakes">📕 Книга пепла</button>
         </div>
         ${user.premium_active ? `
           <div class="premium-line">🔥 Премиум · +50% XP · ещё ${user.premium_days_left} дн.</div>
@@ -382,6 +407,48 @@
     `;
   }
 
+  function weekLeaderboardHtml() {
+    const top = state.me?.week_top || [];
+    const report = state.me?.week_report;
+    if (!top.length) return "";
+    const medals = ["🥇", "🥈", "🥉"];
+    const myPlace = report ? `Ты #${report.place} из ${report.total}` : "Топ недели";
+    return `
+      <section class="card week-card">
+        <div class="report-head">
+          <div>
+            <div class="report-label">Топ недели</div>
+            <div class="small muted">${esc(myPlace)}${report ? ` · ${report.week_xp} XP` : ""}</div>
+          </div>
+          <div class="report-xp">🏆</div>
+        </div>
+        <div class="week-list">
+          ${top.slice(0, 5).map((row) => `
+            <div class="week-row ${row.is_me ? "me" : ""}">
+              <span class="week-place">${medals[row.place - 1] || row.place}</span>
+              <span class="week-name">${row.is_me ? "Ты" : esc(row.username ? "@" + row.username : "id:" + row.id)}</span>
+              <span class="week-xp">${row.week_xp} XP</span>
+            </div>
+          `).join("")}
+        </div>
+        ${report && report.next_place ? `<div class="small muted mt8">До #${report.next_place} не хватает ${report.gap_xp} XP за неделю.</div>` : ""}
+      </section>
+    `;
+  }
+
+  function mistakeBookCardHtml() {
+    return `
+      <button class="card mistake-card mt12" data-action="open-mistakes">
+        <div class="ico">📕</div>
+        <div class="grow">
+          <b>Книга пепла</b>
+          <small>Разбери неверные ответы без штрафа</small>
+        </div>
+        <span class="arrow">→</span>
+      </button>
+    `;
+  }
+
   function homeHtml() {
     const today = state.me.today;
     const tasksPreview = state.tasks.slice(0, 3);
@@ -390,7 +457,9 @@
       ${heroCardHtml()}
       <div class="section-title">Сегодня <span class="link" data-action="go-tasks">все задания →</span></div>
       ${dailyReportHtml()}
+      ${weekLeaderboardHtml()}
       ${questHtml()}
+      ${mistakeBookCardHtml()}
       <div class="card" style="margin-top:12px">
         <div class="xp-line"><span>Заданий закрыто</span><span>${today.completed} / ${today.total || 3}</span></div>
         <div class="bar ${donePct >= 100 ? "good" : ""}"><i style="width:${donePct}%"></i></div>
@@ -449,6 +518,7 @@
     }
 
     const actions = isPending ? `
+      <div class="attempt-hint">⚠️ Попытка одна${task.penalty_preview ? ` · ошибка −${task.penalty_preview} XP` : ""}.</div>
       <div class="answer-row">
         <input class="input answer-input" data-input="${task.id}" inputmode="text" autocomplete="off" placeholder="Твой ответ">
         <button class="btn btn-primary" data-action="answer" data-id="${task.id}">Ответить</button>
@@ -590,6 +660,7 @@
       ["reviews", `📨 Проверка${pending ? ` (${pending})` : ""}`],
       ["students", "👨‍🎓 Ученики"],
       ["topics", "📚 Темы"],
+      ["analytics", "📈 Аналитика"],
     ];
     return `<div class="segmented">${items.map(([code, label]) => `
       <button class="${state.teacher.section === code ? "active" : ""}" data-action="teacher-section" data-section="${code}">${label}</button>
@@ -615,6 +686,8 @@
       body = teacherTopicsHtml();
     } else if (state.teacher.section === "reviews") {
       body = teacherReviewsHtml();
+    } else if (state.teacher.section === "analytics") {
+      body = teacherAnalyticsHtml();
     } else {
       body = teacherOverviewHtml();
     }
@@ -643,6 +716,7 @@
           <b>${esc(teacherName(student))}</b>
           <small>${esc(student.topic_title || "тема не назначена")} · ${esc(difficultyLabel(student.difficulty))}</small>
           <small>${student.today_completed}/${student.today_total} сегодня${student.debt ? ` · долг ${student.debt}` : ""}${student.pending ? ` · проверка ${student.pending}` : ""}</small>
+          ${student.unreviewed_mistakes ? `<small class="bad">📕 не разобрано ошибок: ${student.unreviewed_mistakes}</small>` : ""}
         </div>
         <div class="right">${teacherStatusChip(student.status)}<small>Lv.${student.level} · ${student.xp} XP</small></div>
       </button>
@@ -703,6 +777,23 @@
     `).join("");
   }
 
+  function teacherStuckHtml(items) {
+    if (!items || !items.length) {
+      return `<div class="teacher-hint">Застрявших нет — все разбирают долги.</div>`;
+    }
+    return items.map((student) => `
+      <button class="teacher-row" data-action="teacher-student" data-id="${student.id}">
+        <div class="ico">🌫</div>
+        <div class="grow">
+          <b>${esc(teacherName(student))}</b>
+          <small>${esc(student.topic_title || "тема не назначена")} · долг ${student.debt}</small>
+          <small>${student.days_inactive === null ? "ещё не решал задания" : `${student.days_inactive} дн. без активности`}${student.unreviewed_mistakes ? ` · 📕 ${student.unreviewed_mistakes}` : ""}</small>
+        </div>
+        <div class="right"><span class="teacher-tag bad">${student.debt}</span></div>
+      </button>
+    `).join("");
+  }
+
   function teacherRecentHtml(items) {
     if (!items || !items.length) {
       return `<div class="teacher-hint">Пока нет ответов.</div>`;
@@ -735,6 +826,8 @@
         ${teacherStat("на проверке", o.pending_review, o.pending_review ? "warn" : "")}
         ${teacherStat("долг", o.debt_total, o.debt_total ? "bad" : "")}
         ${teacherStat("ошибок", o.wrong_total, o.wrong_total ? "bad" : "")}
+        ${teacherStat("не разобрано", o.unreviewed_total ?? 0, o.unreviewed_total ? "warn" : "")}
+        ${teacherStat("среднее время", o.avg_time_seconds != null ? formatSeconds(o.avg_time_seconds) : "—")}
         ${teacherStat("заданий", o.tasks)}
       </div>
       <div class="card">
@@ -761,12 +854,17 @@
       ${teacherTopHtml(o.top_students)}
       <div class="section-title">Слабые темы</div>
       ${teacherWeakHtml(o.weak_topics)}
+      <div class="section-title">Застряли</div>
+      ${teacherStuckHtml(o.stuck)}
       <div class="section-title">Последние ответы</div>
       ${teacherRecentHtml(o.recent)}
       <div class="section-title">Действия</div>
       <div class="grid-2">
         <button class="btn btn-primary" data-action="teacher-assign-all">📤 Выдать задания всем</button>
         <button class="btn btn-soft" data-action="teacher-broadcast">📣 Рассылка</button>
+        <button class="btn btn-soft" data-action="teacher-bulk-lesson">👥 Тема всему классу</button>
+        <button class="btn btn-soft" data-action="teacher-bulk-premium">🔥 Премиум всем</button>
+        <button class="btn btn-soft" data-action="teacher-bulk-forgive">🕊 Снять долг</button>
         <button class="btn btn-soft" data-action="teacher-import">📥 Импорт</button>
         <button class="btn btn-soft" data-action="teacher-seed">🌱 Дополнить базу</button>
         <button class="btn btn-ghost" data-action="teacher-export-students">⬇️ Ученики CSV</button>
@@ -895,6 +993,66 @@
     `;
   }
 
+  function teacherAnalyticsHtml() {
+    const a = state.teacher.analytics;
+    if (!a) {
+      return `<div class="skeleton" style="height:120px"></div><div class="skeleton"></div><div class="skeleton"></div>`;
+    }
+    const heat = a.heatmap || [];
+    const difficulty = a.by_difficulty || [];
+    const stuck = a.stuck || [];
+    const unreviewed = a.unreviewed_mistakes || [];
+    const rec = a.recommendation;
+    return `
+      <div class="section-title">Аналитика за ${a.days} дней <span class="muted small">с ${esc(a.since)}</span></div>
+      <div class="teacher-stats">
+        ${teacherStat("среднее время", a.avg_time_seconds != null ? formatSeconds(a.avg_time_seconds) : "—")}
+        ${teacherStat("не разобрано", unreviewed.reduce((sum, row) => sum + row.count, 0), unreviewed.length ? "warn" : "")}
+        ${teacherStat("застряли", stuck.length, stuck.length ? "bad" : "")}
+        ${teacherStat("тем с ошибками", heat.filter((row) => row.wrong > 0).length, heat.some((row) => row.wrong) ? "warn" : "")}
+      </div>
+      ${rec ? `
+        <div class="teacher-card recommendation">
+          <h3>💡 Что повторить</h3>
+          <p>${esc(rec.text)}</p>
+          <button class="btn btn-soft btn-sm mt8" data-action="teacher-topic" data-id="${rec.topic_id}">Открыть тему</button>
+        </div>
+      ` : `<div class="teacher-hint">Пока мало данных для рекомендации.</div>`}
+      <div class="section-title">Тепловая карта ошибок</div>
+      ${heat.length ? heat.map((row) => {
+        const level = row.wrong_rate >= 50 ? "hot" : row.wrong_rate >= 25 ? "warm" : "cool";
+        return `
+          <button class="teacher-row heat-row" data-action="teacher-topic" data-id="${row.id}">
+            <div class="grow">
+              <b>${esc(row.title)}</b>
+              <div class="heat-bar"><i class="${level}" style="width:${Math.max(2, row.wrong_rate)}%"></i></div>
+              <small>верно ${row.correct} · ошибок ${row.wrong} · всего ${row.total}</small>
+            </div>
+            <div class="right"><span class="teacher-tag ${row.wrong_rate >= 50 ? "bad" : row.wrong_rate >= 25 ? "warn" : "good"}">${row.wrong_rate}%</span></div>
+          </button>
+        `;
+      }).join("") : `<div class="teacher-hint">За период ответов ещё нет.</div>`}
+      <div class="section-title">Среднее время на задачу</div>
+      <div class="teacher-stats">
+        ${difficulty.length ? difficulty.map((row) => teacherStat(difficultyLabel(row.difficulty), formatSeconds(row.avg_seconds))).join("") : teacherStat("нет данных", "—")}
+      </div>
+      <div class="section-title">Кто не разобрал ошибки</div>
+      ${unreviewed.length ? unreviewed.map((row) => `
+        <button class="teacher-row" data-action="teacher-student" data-id="${row.id}">
+          <div class="ico">📕</div>
+          <div class="grow">
+            <b>${esc(row.username ? "@" + row.username : "id:" + row.id)}</b>
+            <small>${row.last_wrong_at ? "последняя ошибка: " + esc(row.last_wrong_at.slice(0, 16).replace("T", " ")) : "—"}</small>
+          </div>
+          <div class="right"><span class="teacher-tag bad">${row.count}</span></div>
+        </button>
+      `).join("") : `<div class="teacher-hint">Все ошибки разобраны.</div>`}
+      <div class="section-title">Застрявшие ученики</div>
+      ${teacherStuckHtml(stuck)}
+    `;
+  }
+
+
   function teacherModalHead(title, sub = "") {
     return `
       <div class="modal-head">
@@ -943,6 +1101,8 @@
         t.reviewPage = data.page;
         t.reviewPages = data.pages;
         t.reviewTotal = data.total;
+      } else if (target === "analytics") {
+        t.analytics = await api("/api/teacher/analytics?days=14");
       }
       t.loaded = true;
     } catch (error) {
@@ -991,6 +1151,7 @@
         ${teacherStat("ошибок", student.wrong, "bad")}
         ${teacherStat("на проверке", student.pending, "warn")}
         ${teacherStat("долг", student.debt)}
+        ${teacherStat("не разобрано", student.unreviewed_mistakes ?? 0, student.unreviewed_mistakes ? "warn" : "")}
       </div>
       <div class="card">
         <div class="xp-line"><span>XP</span><span>${student.xp_in_level} / ${student.xp_for_level}</span></div>
@@ -1255,33 +1416,99 @@
     }
   }
 
+  function importPreviewHtml(stats) {
+    const sample = stats.sample || [];
+    return `
+      <div class="card mt12">
+        <div class="xp-line"><span>Найдено заданий</span><b>${stats.tasks_total}</b></div>
+        <div class="xp-line"><span>Новых</span><b>${stats.tasks_new}</b></div>
+        ${stats.tasks_existing ? `<div class="xp-line"><span>Уже есть (пропустим)</span><b>${stats.tasks_existing}</b></div>` : ""}
+        ${stats.topics_new ? `<div class="xp-line"><span>Новых тем</span><b>${stats.topics_new}</b></div>` : ""}
+        ${stats.individual_sections ? `<div class="xp-line"><span>Индивидуальных секций</span><b>${stats.individual_sections}</b></div>` : ""}
+        ${sample.length ? `
+          <div class="small muted mt8">Примеры:</div>
+          ${sample.slice(0, 5).map((item) => `
+            <div class="import-sample">
+              <small>${esc(item.topic)} · ${esc(difficultyLabel(item.difficulty))}</small>
+              <div>${esc((item.text || "").slice(0, 160))}</div>
+              ${item.answer ? `<small>→ <code>${esc(item.answer)}</code></small>` : ""}
+            </div>
+          `).join("")}
+        ` : ""}
+        ${stats.errors?.length ? `<div class="teacher-hint mt8">⚠️ ${stats.errors.map(esc).join("<br>")}</div>` : ""}
+      </div>
+    `;
+  }
+
   function openTeacherImport() {
     state.teacher.modal = { type: "import" };
     modalCard.innerHTML = `
       ${teacherModalHead("📥 Импорт заданий", "Только добавление, без удаления")}
       <div class="teacher-hint">
-        Формат: строка <b>[topic] Название | medium</b>, затем задания и строка <b>= ответ</b>.
-        Разделитель заданий — <b>---</b>.
+        Можно вставить строгий формат (<b>[topic] Название | medium</b>, затем задания, <b>= ответ</b>, разделитель <b>---</b>)
+        или просто список задач: пустая строка между заданиями, ответ — <b>= ответ</b> / <b>Ответ: ...</b>,
+        сложность — <b>[easy]</b>, <b>[medium]</b>, <b>[hard]</b>.
       </div>
-      <textarea class="textarea" id="teacher-import-content" placeholder="[topic] Математика | medium&#10;Найди $2x+3y$&#10;= 16&#10;---&#10;Реши $x^2-5x+6=0$&#10;= 2, 3"></textarea>
-      <button class="btn btn-primary btn-block mt12" data-action="teacher-import-submit">Импортировать</button>
+      <input class="input mt8" id="teacher-import-topic" placeholder="Тема для свободного текста (необязательно)">
+      <textarea class="textarea mt8" id="teacher-import-content" placeholder="[topic] Математика | medium&#10;Найди $2x+3y$&#10;= 16&#10;---&#10;Реши $x^2-5x+6=0$&#10;= 2, 3"></textarea>
+      <div id="teacher-import-preview"></div>
+      <div class="btn-row mt12">
+        <button class="btn btn-soft" data-action="teacher-import-preview">🔎 Предпросмотр</button>
+        <button class="btn btn-primary" data-action="teacher-import-submit">✅ Импортировать</button>
+      </div>
     `;
     showModal();
   }
 
-  async function submitTeacherImport(button) {
+  function teacherImportPayload() {
     const content = document.getElementById("teacher-import-content")?.value || "";
+    const defaultTopic =
+      document.getElementById("teacher-import-topic")?.value.trim() || null;
+    return { content, defaultTopic };
+  }
+
+  async function previewTeacherImport(button) {
+    const { content, defaultTopic } = teacherImportPayload();
     if (!content.trim()) {
       toast("Вставь текст импорта", "bad");
       return;
     }
     button.disabled = true;
     try {
-      const stats = await api("/api/teacher/import", {
+      const stats = await api("/api/teacher/import/preview", {
         method: "POST",
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({
+          content,
+          default_topic: defaultTopic,
+          skip_existing: true,
+        }),
       });
-      toast(`Тем: ${stats.topics_created}, заданий: ${stats.tasks_added}`, "good");
+      const box = document.getElementById("teacher-import-preview");
+      if (box) box.innerHTML = importPreviewHtml(stats);
+    } catch (error) {
+      toast(error.message, "bad");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function submitTeacherImport(button) {
+    const { content, defaultTopic } = teacherImportPayload();
+    if (!content.trim()) {
+      toast("Вставь текст импорта", "bad");
+      return;
+    }
+    button.disabled = true;
+    try {
+      const stats = await api("/api/teacher/import/apply", {
+        method: "POST",
+        body: JSON.stringify({
+          content,
+          default_topic: defaultTopic,
+          skip_existing: true,
+        }),
+      });
+      toast(`Тем: ${stats.topics_created}, заданий: ${stats.tasks_added}${stats.tasks_skipped ? `, пропущено: ${stats.tasks_skipped}` : ""}`, "good");
       state.teacher.dashboard = null;
       closeModal();
       await loadTeacherSection("overview");
@@ -1315,6 +1542,129 @@
     } catch (error) {
       toast(error.message, "bad");
     } finally {
+      button.disabled = false;
+    }
+  }
+
+  // ─────────────────────────── Массовые действия ───────────────────────────
+
+  async function openBulkLesson() {
+    try {
+      let topics = state.teacher.allTopics || [];
+      if (!topics.length) {
+        const data = await api("/api/teacher/topics?per_page=500");
+        topics = data.items || [];
+        state.teacher.allTopics = topics;
+      }
+      if (!topics.length) {
+        toast("Сначала создай хотя бы одну тему", "bad");
+        return;
+      }
+      modalCard.innerHTML = `
+        ${teacherModalHead("👥 Тема всему классу", "Назначение темы и сложности")}
+        <div class="small muted">Тема</div>
+        <select class="select mt8" id="bulk-lesson-topic">
+          ${topics.map((topic) => `<option value="${topic.id}">${esc(topic.title)}</option>`).join("")}
+        </select>
+        <div class="small muted mt12">Сложность</div>
+        <select class="select mt8" id="bulk-lesson-difficulty">
+          <option value="easy">🟢 Легко</option>
+          <option value="medium" selected>🟡 Средне</option>
+          <option value="hard">🔴 Сложно</option>
+        </select>
+        <label class="checkline mt12">
+          <input type="checkbox" id="bulk-lesson-assign">
+          <span>Сразу выдать задания на сегодня</span>
+        </label>
+        <button class="btn btn-primary btn-block mt12" data-action="teacher-bulk-lesson-submit">Назначить всем</button>
+      `;
+      showModal();
+    } catch (error) {
+      toast(error.message, "bad");
+    }
+  }
+
+  async function submitBulkLesson(button) {
+    button.disabled = true;
+    try {
+      const result = await api("/api/teacher/bulk/lesson", {
+        method: "POST",
+        body: JSON.stringify({
+          topic_id: Number(document.getElementById("bulk-lesson-topic")?.value),
+          difficulty: document.getElementById("bulk-lesson-difficulty")?.value || "medium",
+          assign: Boolean(document.getElementById("bulk-lesson-assign")?.checked),
+        }),
+      });
+      toast(
+        `Тема назначена: ${result.updated} ученикам${result.assigned ? `, задания выданы: ${result.assigned}` : ""}`,
+        "good",
+      );
+      state.teacher.dashboard = null;
+      closeModal();
+      await loadTeacherSection("overview");
+    } catch (error) {
+      toast(error.message, "bad");
+      button.disabled = false;
+    }
+  }
+
+  function openBulkPremium() {
+    modalCard.innerHTML = `
+      ${teacherModalHead("🔥 Премиум всему классу", "Продление от текущей даты")}
+      <div class="small muted">На сколько дней</div>
+      <input class="input mt8" id="bulk-premium-days" type="number" min="1" max="365" value="7">
+      <div class="teacher-hint mt8">Премиум даёт +50% XP. Если премиум уже активен, дни добавляются к текущему сроку.</div>
+      <button class="btn btn-primary btn-block mt12" data-action="teacher-bulk-premium-submit">Продлить всем</button>
+    `;
+    showModal();
+  }
+
+  async function submitBulkPremium(button) {
+    button.disabled = true;
+    try {
+      const days = Math.max(1, Math.min(365, Number(document.getElementById("bulk-premium-days")?.value || 7)));
+      const result = await api("/api/teacher/bulk/premium", {
+        method: "POST",
+        body: JSON.stringify({ days }),
+      });
+      toast(`Премиум продлён: ${result.updated} ученикам на ${result.days} дн.`, "good");
+      state.teacher.dashboard = null;
+      closeModal();
+      await loadTeacherSection("overview");
+    } catch (error) {
+      toast(error.message, "bad");
+      button.disabled = false;
+    }
+  }
+
+  function openBulkForgive() {
+    modalCard.innerHTML = `
+      ${teacherModalHead("🕊 Снять долг", "Прошлые незакрытые задания")}
+      <div class="teacher-hint">Долг перестанет считаться в табло и рассылках. Сами задания и прогресс не удаляются.</div>
+      <label class="checkline mt12">
+        <input type="checkbox" id="bulk-forgive-today">
+        <span>Включить сегодняшние незакрытые задания</span>
+      </label>
+      <button class="btn btn-primary btn-block mt12" data-action="teacher-bulk-forgive-submit">Снять долг у всех</button>
+    `;
+    showModal();
+  }
+
+  async function submitBulkForgive(button) {
+    button.disabled = true;
+    try {
+      const result = await api("/api/teacher/bulk/forgive", {
+        method: "POST",
+        body: JSON.stringify({
+          include_today: Boolean(document.getElementById("bulk-forgive-today")?.checked),
+        }),
+      });
+      toast(`Снято долгов: ${result.forgiven}`, "good");
+      state.teacher.dashboard = null;
+      closeModal();
+      await loadTeacherSection("overview");
+    } catch (error) {
+      toast(error.message, "bad");
       button.disabled = false;
     }
   }
@@ -1776,12 +2126,27 @@
       input?.focus();
       return;
     }
+    const task = state.tasks.find((item) => item.id === assignmentId);
+    const penalty = task?.penalty_preview || 0;
+    const warning = penalty
+      ? `Попытка одна. Ошибка −${penalty} XP.`
+      : "Попытка одна, изменить ответ будет нельзя.";
+    const ok = await confirmAction(`${warning}\n\nОтправить ответ «${answer}»?`);
+    if (!ok) {
+      button.disabled = false;
+      return;
+    }
     button.disabled = true;
     try {
+      const started = state.taskStart[assignmentId];
+      const seconds = started
+        ? Math.max(1, Math.round((Date.now() - started) / 1000))
+        : null;
       const result = await api(`/api/tasks/${assignmentId}/answer`, {
         method: "POST",
-        body: JSON.stringify({ answer }),
+        body: JSON.stringify(seconds ? { answer, seconds } : { answer }),
       });
+      delete state.taskStart[assignmentId];
       if (result.status === "correct") {
         haptic("success");
         const reward = result.reward || {};
@@ -1858,6 +2223,237 @@
       toast(error.message, "bad");
       button.disabled = false;
     }
+  }
+
+  // ─────────────────────────── Книга пепла ───────────────────────────
+
+  async function openMistakes() {
+    try {
+      state.mistakes = await api("/api/mistakes");
+      renderMistakesModal();
+    } catch (error) {
+      toast(error.message, "bad");
+    }
+  }
+
+  function mistakeRowHtml(item) {
+    return `
+      <article class="card task-card mistake-item">
+        <div class="task-head">
+          <span class="badge ${esc(item.difficulty)}">${esc(difficultyLabel(item.difficulty))}</span>
+          <span class="badge">${esc(item.topic || "—")}</span>
+          ${item.reviewed
+            ? '<span class="badge correct">✅ разобрано</span>'
+            : '<span class="badge wrong">📕 не разобрано</span>'}
+        </div>
+        <div class="task-text">${esc(item.text)}</div>
+        <div class="mistake-answer">
+          Твой ответ: <code>${esc(item.student_answer || "—")}</code><br>
+          Верный: <code>${esc(item.correct_answer || "—")}</code>
+        </div>
+        <div class="answer-row mt8">
+          <input class="input" data-mistake-input="${item.id}" placeholder="Повтори верный ответ" autocomplete="off">
+          <button class="btn btn-soft" data-action="practice-mistake" data-id="${item.id}">Тренировать</button>
+        </div>
+        ${item.reviewed ? "" : `<button class="btn btn-ghost btn-sm mt8" data-action="mark-mistake" data-id="${item.id}">Разобрал(а) без тренировки</button>`}
+      </article>
+    `;
+  }
+
+  function renderMistakesModal() {
+    const data = state.mistakes;
+    if (!data) return;
+    const items = data.items || [];
+    modalCard.innerHTML = `
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">📕 Книга пепла</div>
+          <div class="modal-sub">Ошибок: ${data.total} · не разобрано: ${data.unreviewed}</div>
+        </div>
+        <button class="icon-btn" data-action="close-modal">✕</button>
+      </div>
+      <div class="teacher-hint">Тренировка не даёт XP и пепла и не меняет статус задания. Она нужна, чтобы разобраться без штрафа.</div>
+      ${items.length ? items.map(mistakeRowHtml).join("") : `
+        <div class="empty">
+          <div class="emoji">🕊</div>
+          <h3>Ошибок пока нет</h3>
+          <p>Так держать. Если ошибка появится — она будет здесь.</p>
+        </div>
+      `}
+    `;
+    showModal();
+    renderMath(modalCard);
+  }
+
+  async function practiceMistake(id, button) {
+    const input = modalCard.querySelector(`[data-mistake-input="${id}"]`);
+    const answer = (input?.value || "").trim();
+    if (!answer) {
+      toast("Напиши ответ", "bad");
+      input?.focus();
+      return;
+    }
+    button.disabled = true;
+    try {
+      const result = await api(`/api/mistakes/${id}/practice`, {
+        method: "POST",
+        body: JSON.stringify({ answer }),
+      });
+      haptic(result.correct ? "success" : "error");
+      toast(result.message, result.correct ? "good" : "bad");
+      state.mistakes = await api("/api/mistakes");
+      renderMistakesModal();
+    } catch (error) {
+      toast(error.message, "bad");
+      button.disabled = false;
+    }
+  }
+
+  async function markMistakeReviewed(id, button) {
+    button.disabled = true;
+    try {
+      await api(`/api/mistakes/${id}/reviewed`, { method: "POST" });
+      state.mistakes = await api("/api/mistakes");
+      renderMistakesModal();
+      toast("Отмечено как разобранное", "good");
+    } catch (error) {
+      toast(error.message, "bad");
+      button.disabled = false;
+    }
+  }
+
+  // ─────────────────────────── Напоминания ───────────────────────────
+
+  function hourOptions(selected) {
+    return Array.from({ length: 24 }, (_, hour) => {
+      const value = String(hour).padStart(2, "0") + ":00";
+      return `<option value="${hour}" ${Number(selected) === hour ? "selected" : ""}>${value}</option>`;
+    }).join("");
+  }
+
+  function openNotificationSettings() {
+    const user = state.me?.user || {};
+    const from = user.quiet_from ?? 0;
+    const to = user.quiet_to ?? 0;
+    modalCard.innerHTML = `
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">🔔 Напоминания</div>
+          <div class="modal-sub">Когда бот может писать</div>
+        </div>
+        <button class="icon-btn" data-action="close-modal">✕</button>
+      </div>
+      <label class="checkline">
+        <input type="checkbox" id="notify-enabled" ${user.notify_enabled === false ? "" : "checked"}>
+        <span>Присылать напоминания о заданиях</span>
+      </label>
+      <div class="grid-2 mt12">
+        <div>
+          <div class="small muted">Тихие часы с</div>
+          <select class="select" id="quiet-from">${hourOptions(from)}</select>
+        </div>
+        <div>
+          <div class="small muted">до</div>
+          <select class="select" id="quiet-to">${hourOptions(to)}</select>
+        </div>
+      </div>
+      <div class="teacher-hint mt8">Если начало и конец совпадают, тихие часы выключены. Окно может переходить через полночь, например 22:00 → 08:00.</div>
+      <button class="btn btn-primary btn-block mt12" data-action="save-notifications">Сохранить</button>
+    `;
+    showModal();
+  }
+
+  async function saveNotificationSettings(button) {
+    button.disabled = true;
+    try {
+      const result = await api("/api/settings/notifications", {
+        method: "POST",
+        body: JSON.stringify({
+          notify_enabled: document.getElementById("notify-enabled")?.checked ?? true,
+          quiet_from: Number(document.getElementById("quiet-from")?.value || 0),
+          quiet_to: Number(document.getElementById("quiet-to")?.value || 0),
+        }),
+      });
+      if (state.me?.user) {
+        state.me.user.notify_enabled = result.notify_enabled;
+        state.me.user.quiet_from = result.quiet_from;
+        state.me.user.quiet_to = result.quiet_to;
+      }
+      toast("Настройки напоминаний сохранены", "good");
+      closeModal();
+    } catch (error) {
+      toast(error.message, "bad");
+      button.disabled = false;
+    }
+  }
+
+  // ─────────────────────────── Онбординг ───────────────────────────
+
+  const ONBOARDING_KEY = "reborn_onboarding_v1";
+  const ONBOARDING_STEPS = [
+    {
+      emoji: "🎯",
+      title: "Одна попытка",
+      text: "У каждого задания только один ответ. Проверь себя перед отправкой: изменить ответ нельзя.",
+    },
+    {
+      emoji: "🕯",
+      title: "Цена ошибки",
+      text: "Ошибка забирает часть XP за задание. Но это не конец: ошибку можно разобрать в «Книге пепла» без штрафа.",
+    },
+    {
+      emoji: "🔥",
+      title: "Премиум и пепел",
+      text: "Пепел — валюта магазина. Премиум даёт +50% XP. Боссы дают награду только за первую победу по теме, дальше — мастерство.",
+    },
+  ];
+
+  function maybeShowOnboarding() {
+    if (!state.me || state.me.is_teacher) return;
+    try {
+      if (localStorage.getItem(ONBOARDING_KEY)) return;
+    } catch (_) {
+      return;
+    }
+    state.onboardingStep = 0;
+    renderOnboarding();
+  }
+
+  function renderOnboarding() {
+    const step = ONBOARDING_STEPS[state.onboardingStep] || ONBOARDING_STEPS[0];
+    const last = state.onboardingStep >= ONBOARDING_STEPS.length - 1;
+    modalCard.innerHTML = `
+      <div class="onboarding">
+        <div class="onboarding-emoji">${step.emoji}</div>
+        <h2>${esc(step.title)}</h2>
+        <p>${esc(step.text)}</p>
+        <div class="onboarding-dots">
+          ${ONBOARDING_STEPS.map((_, index) => `<i class="${index === state.onboardingStep ? "active" : ""}"></i>`).join("")}
+        </div>
+        <div class="btn-row">
+          ${state.onboardingStep > 0
+            ? '<button class="btn btn-ghost" data-action="onboarding-prev">Назад</button>'
+            : '<button class="btn btn-ghost" data-action="onboarding-done">Пропустить</button>'}
+          <button class="btn btn-primary" data-action="${last ? "onboarding-done" : "onboarding-next"}">${last ? "Начать" : "Дальше"}</button>
+        </div>
+      </div>
+    `;
+    showModal();
+  }
+
+  function onboardingStep(delta) {
+    state.onboardingStep = Math.max(
+      0,
+      Math.min(ONBOARDING_STEPS.length - 1, state.onboardingStep + delta),
+    );
+    renderOnboarding();
+  }
+
+  function finishOnboarding() {
+    try {
+      localStorage.setItem(ONBOARDING_KEY, "1");
+    } catch (_) {}
+    closeModal();
   }
 
   // ─────────────────────────── Босс ───────────────────────────
@@ -2052,6 +2648,8 @@
     if (action === "hint") return useHint(Number(target.dataset.id), target);
     if (action === "buy") return buyItem(target.dataset.code, target);
     if (action === "open-boss") return openBoss();
+    if (action === "open-mistakes") return openMistakes();
+    if (action === "open-notifications") return openNotificationSettings();
 
     // ── Учительская панель ──
     if (action === "teacher-section") return loadTeacherSection(target.dataset.section);
@@ -2074,6 +2672,9 @@
     if (action === "teacher-export-reviews") return downloadCsv("/api/teacher/export/reviews.csv", "reviews.csv");
     if (action === "teacher-backup") return downloadCsv("/api/teacher/backup", "reborn-backup.db");
     if (action === "teacher-integrity") return checkBackupStatus();
+    if (action === "teacher-bulk-lesson") return openBulkLesson();
+    if (action === "teacher-bulk-premium") return openBulkPremium();
+    if (action === "teacher-bulk-forgive") return openBulkForgive();
   }
 
   async function onModalClick(event) {
@@ -2084,6 +2685,12 @@
     if (action === "close-modal") return closeModal();
     if (action === "start-boss") return startBoss(target);
     if (action === "boss-answer") return answerBoss(Number(target.dataset.id), target);
+    if (action === "practice-mistake") return practiceMistake(Number(target.dataset.id), target);
+    if (action === "mark-mistake") return markMistakeReviewed(Number(target.dataset.id), target);
+    if (action === "save-notifications") return saveNotificationSettings(target);
+    if (action === "onboarding-next") return onboardingStep(1);
+    if (action === "onboarding-prev") return onboardingStep(-1);
+    if (action === "onboarding-done") return finishOnboarding();
 
     // ── Учительская панель ──
     if (action === "teacher-save-lesson") return saveTeacherLesson(Number(target.dataset.id), target);
@@ -2104,11 +2711,19 @@
     if (action === "teacher-topic-tasks-page") return openTeacherTopic(Number(target.dataset.id), Number(target.dataset.page));
     if (action === "teacher-create-topic") return createTeacherTopic(target);
     if (action === "teacher-import-submit") return submitTeacherImport(target);
+    if (action === "teacher-import-preview") return previewTeacherImport(target);
+    if (action === "teacher-bulk-lesson-submit") return submitBulkLesson(target);
+    if (action === "teacher-bulk-premium-submit") return submitBulkPremium(target);
+    if (action === "teacher-bulk-forgive-submit") return submitBulkForgive(target);
     if (action === "teacher-accept") return acceptTeacherReview(Number(target.dataset.id), target);
     if (action === "teacher-bonus") return bonusTeacherReview(Number(target.dataset.id), target);
   }
 
   function onViewInput(event) {
+    if (event.target.matches(".answer-input")) {
+      const id = Number(event.target.dataset.input);
+      if (id && !state.taskStart[id]) state.taskStart[id] = Date.now();
+    }
     if (event.target.id !== "map-search") return;
     const query = event.target.value.trim().toLowerCase();
     const rows = (state.map?.rows || []).filter((row) => row.title.toLowerCase().includes(query));
