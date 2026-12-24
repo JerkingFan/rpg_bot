@@ -2544,17 +2544,25 @@
       if (wheelEl) {
         const sectorIndex = wheel.sectors.findIndex((s) => s.id === sector.id);
         const sectorCenter = (sectorIndex * 45) + (360 / wheel.sectors.length / 2);
-        const targetAngle = 3600 + (270 - sectorCenter) + (Math.random() * 20 - 10);
+        const targetAngle = 3600 + (270 - sectorCenter);
+        const finalAngle = targetAngle % 360;
         wheelEl.style.transition = "transform 4s cubic-bezier(0.1, 0, 0.2, 1)";
         wheelEl.style.transform = `rotate(${targetAngle}deg)`;
 
-        setTimeout(() => {
+        setTimeout(async () => {
           wheelEl.style.transition = "none";
-          wheelEl.style.transform = `rotate(${targetAngle % 360}deg)`;
+          wheelEl.style.transform = `rotate(${finalAngle}deg)`;
           showWheelReward(result);
           button.disabled = false;
           haptic("success");
-          loadAll();
+          await loadAll();
+          // loadAll перерисовывает страницу — повторно применяем угол остановки,
+          // чтобы выбранный сектор остался под указателем.
+          const wheelEl2 = document.getElementById("wheel");
+          if (wheelEl2) {
+            wheelEl2.style.transition = "none";
+            wheelEl2.style.transform = `rotate(${finalAngle}deg)`;
+          }
         }, 4000);
       } else {
         showWheelReward(result);
