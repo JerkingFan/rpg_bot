@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+.env
+.venv
+
+# IDE / editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Database and backups (do not commit user data)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+backups/
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+logs/
+
+# Tests cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Distribution / build
+dist/
+build/
+*.egg-info/
+
+# Webapp static cache
+webapp/static/*.pyc
