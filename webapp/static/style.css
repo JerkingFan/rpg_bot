@@ -1167,8 +1167,8 @@ body[data-theme="light"] {
 }
 .wheel-sector {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  top: calc(50% - 100px);
+  left: calc(50% - 100px);
   width: 200px;
   height: 200px;
   display: grid;
