@@ -975,7 +975,7 @@ def create_app(bot: Bot | None = None) -> FastAPI:
             roster = list((await session.execute(
                 select(
                     User.id, User.username, User.daily_xp, User.xp,
-                    User.daily_reset_date, User.level, User.rank,
+                    User.daily_reset_date, User.level,
                 ).where(User.role == "student")
             )).all())
 
