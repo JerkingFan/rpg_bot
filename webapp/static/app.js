@@ -390,7 +390,8 @@
 
     const canFree = wheel.can_spin_free;
     const cost = wheel.paid_cost || SPIN_PAID_COST;
-    const canAfford = (state.me?.coins || 0) >= cost;
+    const myCoins = (state.me?.user?.coins ?? state.me?.coins ?? 0);
+    const canAfford = myCoins >= cost;
 
     return `
       <section class="card wheel-card">
