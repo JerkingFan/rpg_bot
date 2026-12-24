@@ -26,6 +26,7 @@ Thumbs.db
 *.db-journal
 *.db-wal
 *.db-shm
+*.backup*
 backups/
 *.sqlite
 *.sqlite3
