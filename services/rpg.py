@@ -311,6 +311,30 @@ async def ensure_rpg_defaults(session: AsyncSession) -> None:
     await session.commit()
     await ensure_cards_defaults(session)
     await ensure_season_defaults(session)
+    await ensure_titles_defaults(session)
+
+
+async def ensure_titles_defaults(session: AsyncSession) -> None:
+    """Создаёт базовые титулы, если их ещё нет."""
+    base_titles = [
+        ("novice", "🌱 Новичок", "Начало пути", "level", 1, "🌱"),
+        ("apprentice", "📚 Ученик", "Достигнут 5 уровень", "level", 5, "📚"),
+        ("adept", "🧙 Адепт", "Достигнут 10 уровень", "level", 10, "🧙"),
+        ("phoenix", "🦅 Феникс", "Достигнут 15 уровень", "level", 15, "🦅"),
+        ("apostle", "👑 Апостол", "Достигнут 25 уровень", "level", 25, "👑"),
+        ("streak_starter", "⚡ Серийщик", "Стрик 3 дня подряд", "streak", 3, "⚡"),
+        ("streak_master", "🔥 Неубиваемый", "Стрик 7 дней подряд", "streak", 7, "🔥"),
+        ("task_grinder", "💪 Трудяга", "Выполнено 25 задач", "tasks", 25, "💪"),
+        ("task_legend", "🏆 Легенда", "Выполнено 100 задач", "tasks", 100, "🏆"),
+    ]
+    for code, title, desc, cond_type, cond_val, emoji in base_titles:
+        exists = (await session.execute(select(Title).where(Title.code == code))).scalar_one_or_none()
+        if not exists:
+            session.add(Title(
+                code=code, title=title, description=desc,
+                emoji=emoji, condition_type=cond_type, condition_value=cond_val,
+            ))
+    await session.commit()
 
 
 async def check_and_award_titles(session: AsyncSession, user: User) -> list[Title]:
