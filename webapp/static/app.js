@@ -2524,7 +2524,7 @@
 
   async function spinWheel(button) {
     const wheel = state.wheel;
-    if (!wheel) return;
+    if (!wheel || button.dataset.spinning === "1") return;
 
     const paid = !wheel.can_spin_free;
     const cost = wheel.paid_cost || SPIN_PAID_COST;
@@ -2533,7 +2533,10 @@
       toast(`Не хватает пепла: нужно ${cost} 🪶, у тебя ${myCoins} 🪶`, "bad");
       return;
     }
+    const originalLabel = button.textContent;
+    button.dataset.spinning = "1";
     button.disabled = true;
+    button.textContent = "Крутим…";
 
     try {
       const result = await api("/api/spin", {
@@ -2543,7 +2546,9 @@
 
       if (!result.ok) {
         toast(result.error || "Не удалось крутнуть", "bad");
+        button.dataset.spinning = "";
         button.disabled = false;
+        button.textContent = originalLabel;
         return;
       }
 
@@ -2580,7 +2585,9 @@
       }
     } catch (error) {
       toast(error.message, "bad");
+      button.dataset.spinning = "";
       button.disabled = false;
+      button.textContent = originalLabel;
     }
   }
 
@@ -3258,6 +3265,20 @@
       if (tab) switchTab(tab.dataset.tab);
     });
     view.addEventListener("click", onViewClick);
+    // Страховка: если поверх кнопки спина окажется перекрывающий элемент,
+    // всё равно запускаем прокрут по координатам клика в пределах кнопки.
+    document.addEventListener("click", (event) => {
+      const clickedAction = event.target?.closest?.("[data-action]");
+      if (clickedAction?.dataset?.action === "spin-wheel") return;
+      const btn = view.querySelector('[data-action="spin-wheel"]');
+      if (!btn || btn.disabled) return;
+      const r = btn.getBoundingClientRect();
+      if (r.width && r.height &&
+          event.clientX >= r.left && event.clientX <= r.right &&
+          event.clientY >= r.top && event.clientY <= r.bottom) {
+        spinWheel(btn);
+      }
+    }, true);
     view.addEventListener("input", onViewInput);
     view.addEventListener("change", onViewChange);
     view.addEventListener("keydown", onViewKeydown);
