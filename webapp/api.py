@@ -481,6 +481,21 @@ def create_app(bot: Bot | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.middleware("http")
+    async def no_cache_headers(request, call_next):
+        # Telegram WebView агрессивно кэширует статику и ответы Mini App,
+        # поэтому HTML и API всегда отдаём без кэша (JS/CSS версионируются
+        # через ?v= в index.html).
+        response = await call_next(request)
+        path = request.url.path
+        if path in ("/", "/index.html"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+        elif path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.get("/health")
     async def health():
         try:

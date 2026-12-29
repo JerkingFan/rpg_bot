@@ -415,9 +415,10 @@
           <div class="wheel-pointer">▲</div>
         </div>
         <div class="wheel-actions">
-          <button class="btn btn-primary" data-action="spin-wheel" ${!canFree && !canAfford ? "disabled" : ""}>
+          <button class="btn btn-primary" data-action="spin-wheel">
             ${canFree ? "Крутить бесплатно" : `Крутить за ${cost} 🪶`}
           </button>
+          ${!canFree && !canAfford ? `<div class="wheel-status">Не хватает ${cost - myCoins} 🪶 до платного прокрута</div>` : ""}
         </div>
       </section>
     `;
@@ -2526,6 +2527,12 @@
     if (!wheel) return;
 
     const paid = !wheel.can_spin_free;
+    const cost = wheel.paid_cost || SPIN_PAID_COST;
+    const myCoins = (state.me?.user?.coins ?? state.me?.coins ?? 0);
+    if (paid && myCoins < cost) {
+      toast(`Не хватает пепла: нужно ${cost} 🪶, у тебя ${myCoins} 🪶`, "bad");
+      return;
+    }
     button.disabled = true;
 
     try {
