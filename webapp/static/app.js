@@ -17,6 +17,7 @@
     map: null,
     shop: null,
     wheel: null,
+    wheelAngle: 0,
     titles: null,
     duels: null,
     duelStats: null,
@@ -388,38 +389,57 @@
     const wheel = state.wheel;
     if (!wheel) return "";
 
-    const canFree = wheel.can_spin_free;
+    const sectors = Array.isArray(wheel.sectors) ? wheel.sectors : [];
+    const count = Math.max(1, sectors.length);
+    const step = 360 / count;
+    const canFree = Boolean(wheel.can_spin_free);
     const cost = wheel.paid_cost || SPIN_PAID_COST;
-    const myCoins = (state.me?.user?.coins ?? state.me?.coins ?? 0);
+    const myCoins = state.me?.user?.coins ?? 0;
     const canAfford = myCoins >= cost;
+    const palette = [
+      "#8f1d26", "#c9a45c", "#3f6b45", "#cf6a5f",
+      "#a8232c", "#7fae7a", "#a56b2c", "#5b3a7e",
+    ];
+    const gradient = sectors.map((_, i) => {
+      const from = (i * step).toFixed(2);
+      const to = ((i + 1) * step).toFixed(2);
+      return `${palette[i % palette.length]} ${from}deg ${to}deg`;
+    }).join(", ");
+    const icons = sectors.map((sector, i) => {
+      const angle = i * step + step / 2;
+      return `
+        <span class="wheel-icon" style="transform: rotate(${angle.toFixed(2)}deg) translateY(-76px) rotate(${(-angle).toFixed(2)}deg)">
+          ${esc(sector.icon || "✨")}
+        </span>
+      `;
+    }).join("");
+    const angle = Number(state.wheelAngle) || 0;
+    const note = !canFree && !canAfford
+      ? `Не хватает ${cost - myCoins} 🪶 до платного прокрута`
+      : canFree
+        ? "Сегодня доступен один бесплатный прокрут"
+        : `Следующий прокрут стоит ${cost} 🪶`;
 
     return `
       <section class="card wheel-card">
-        <div class="wheel-header">
-          <div class="wheel-title">🎡 Колесо Удачи</div>
-          <div class="wheel-status">
-            ${canFree ? "Бесплатный прокрут сегодня доступен" : `Платный прокрут — ${cost} 🪶`}
+        <div class="wheel-head">
+          <div>
+            <div class="wheel-title">🎡 Колесо удачи</div>
+            <div class="wheel-sub">${canFree ? "Бесплатный прокрут доступен" : "Платный прокрут"}</div>
+          </div>
+          <div class="wheel-chip ${canFree ? "free" : ""}">${canFree ? "БЕСПЛАТНО" : `${cost} 🪶`}</div>
+        </div>
+        <div class="wheel-stage" style="pointer-events:none">
+          <div class="wheel-pointer"></div>
+          <div class="wheel-disc" id="wheel" style="background: conic-gradient(${gradient || "#8f1d26 0deg 360deg"}); transform: rotate(${angle}deg)">
+            ${icons}
+            <div class="wheel-hub">🎲</div>
           </div>
         </div>
-        <div class="wheel-wrapper" style="pointer-events:none">
-          <div class="wheel" id="wheel">
-            ${wheel.sectors.map((s, i) => {
-              const angle = (i * 45) + (360 / wheel.sectors.length / 2);
-              return `
-                <div class="wheel-sector" style="transform: rotate(${angle}deg) translate(100px) rotate(${-angle}deg)">
-                  <div class="wheel-sector-inner">${s.icon}</div>
-                </div>
-              `;
-            }).join("")}
-          </div>
-          <div class="wheel-pointer">▲</div>
-        </div>
-        <div class="wheel-actions" style="position:relative;z-index:2">
-          <button class="btn btn-primary" data-action="spin-wheel">
-            ${canFree ? "Крутить бесплатно" : `Крутить за ${cost} 🪶`}
-          </button>
-          ${!canFree && !canAfford ? `<div class="wheel-status">Не хватает ${cost - myCoins} 🪶 до платного прокрута</div>` : ""}
-        </div>
+        <button type="button" class="btn btn-primary wheel-spin-btn" data-action="spin-wheel">
+          ${canFree ? "Крутить бесплатно" : `Крутить за ${cost} 🪶`}
+        </button>
+        <div class="wheel-note">${note}</div>
       </section>
     `;
   }
@@ -2524,16 +2544,18 @@
 
   async function spinWheel(button) {
     const wheel = state.wheel;
-    if (!wheel || button.dataset.spinning === "1") return;
+    if (!wheel || state.wheelSpinning) return;
 
     const paid = !wheel.can_spin_free;
     const cost = wheel.paid_cost || SPIN_PAID_COST;
-    const myCoins = (state.me?.user?.coins ?? state.me?.coins ?? 0);
+    const myCoins = state.me?.user?.coins ?? 0;
     if (paid && myCoins < cost) {
       toast(`Не хватает пепла: нужно ${cost} 🪶, у тебя ${myCoins} 🪶`, "bad");
       return;
     }
+
     const originalLabel = button.textContent;
+    state.wheelSpinning = true;
     button.dataset.spinning = "1";
     button.disabled = true;
     button.textContent = "Крутим…";
@@ -2545,45 +2567,49 @@
       });
 
       if (!result.ok) {
-        toast(result.error || "Не удалось крутнуть", "bad");
+        throw new Error(result.error || "Не удалось крутнуть");
+      }
+
+      const sectors = Array.isArray(wheel.sectors) ? wheel.sectors : [];
+      const step = 360 / Math.max(1, sectors.length);
+      const sector = result.sector || {};
+      let sectorIndex = sectors.findIndex((s) => s.id === sector.id);
+      if (sectorIndex < 0 && typeof sector.id === "number") sectorIndex = sector.id;
+      if (sectorIndex < 0) sectorIndex = 0;
+
+      const sectorCenter = sectorIndex * step + step / 2;
+      const desiredAngle = (360 - sectorCenter) % 360;
+      const startAngle = Number(state.wheelAngle) || 0;
+      const delta = ((desiredAngle - (startAngle % 360)) + 360) % 360;
+      const spinAngle = startAngle + 360 * 5 + delta;
+      const finalAngle = spinAngle % 360;
+
+      const wheelEl = document.getElementById("wheel");
+      if (wheelEl) {
+        wheelEl.style.transition = "transform 3.6s cubic-bezier(0.12, 0.72, 0.18, 1)";
+        // Форсируем перерисовку перед сменой transform, чтобы анимация
+        // гарантированно стартовала с текущего угла.
+        void wheelEl.offsetWidth;
+        wheelEl.style.transform = `rotate(${spinAngle}deg)`;
+      }
+
+      window.setTimeout(async () => {
+        state.wheelAngle = finalAngle;
+        const currentWheel = document.getElementById("wheel");
+        if (currentWheel) {
+          currentWheel.style.transition = "none";
+          currentWheel.style.transform = `rotate(${finalAngle}deg)`;
+        }
+        showWheelReward(result);
+        haptic("success");
+        state.wheelSpinning = false;
         button.dataset.spinning = "";
         button.disabled = false;
         button.textContent = originalLabel;
-        return;
-      }
-
-      const sector = result.sector;
-      const wheelEl = document.getElementById("wheel");
-      if (wheelEl) {
-        const sectorIndex = wheel.sectors.findIndex((s) => s.id === sector.id);
-        const sectorCenter = (sectorIndex * 45) + (360 / wheel.sectors.length / 2);
-        const targetAngle = 3600 + (270 - sectorCenter);
-        const finalAngle = targetAngle % 360;
-        wheelEl.style.transition = "transform 4s cubic-bezier(0.1, 0, 0.2, 1)";
-        wheelEl.style.transform = `rotate(${targetAngle}deg)`;
-
-        setTimeout(async () => {
-          wheelEl.style.transition = "none";
-          wheelEl.style.transform = `rotate(${finalAngle}deg)`;
-          showWheelReward(result);
-          button.disabled = false;
-          haptic("success");
-          await loadAll();
-          // loadAll перерисовывает страницу — повторно применяем угол остановки,
-          // чтобы выбранный сектор остался под указателем.
-          const wheelEl2 = document.getElementById("wheel");
-          if (wheelEl2) {
-            wheelEl2.style.transition = "none";
-            wheelEl2.style.transform = `rotate(${finalAngle}deg)`;
-          }
-        }, 4000);
-      } else {
-        showWheelReward(result);
-        button.disabled = false;
-        haptic("success");
-        loadAll();
-      }
+        await loadAll();
+      }, 3600);
     } catch (error) {
+      state.wheelSpinning = false;
       toast(error.message, "bad");
       button.dataset.spinning = "";
       button.disabled = false;
