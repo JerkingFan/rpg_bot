@@ -16,6 +16,28 @@ TIMEZONE = os.getenv("TIMEZONE", "Europe/Minsk")
 
 # Mini App: bothost отдаёт его по HTTPS-домену и передаёт порт в PORT.
 WEBAPP_URL = os.getenv("WEBAPP_URL", "https://bot676767.bothost.tech").rstrip("/")
+
+
+def _versioned_webapp_url(url: str) -> str:
+    """Добавляет к URL Mini App версию статики, чтобы Telegram WebView
+    не открывал закэшированный index.html после обновления кода."""
+    if not url:
+        return url
+    static_dir = Path(__file__).resolve().parent / "webapp" / "static"
+    latest = 0
+    for name in ("index.html", "app.js", "style.css"):
+        try:
+            latest = max(latest, (static_dir / name).stat().st_mtime_ns)
+        except OSError:
+            pass
+    if not latest:
+        return url
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}v={latest}"
+
+
+# Именно этот URL отдаём Telegram в кнопках Mini App.
+WEBAPP_LAUNCH_URL = _versioned_webapp_url(WEBAPP_URL)
 PORT = int(os.getenv("PORT", "8080"))
 WEBAPP_DEV_MODE = os.getenv("WEBAPP_DEV_MODE", "").strip().lower() in {
     "1", "true", "yes", "on",

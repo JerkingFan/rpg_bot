@@ -14,6 +14,7 @@ from config import (
     DATA_DIR,
     DATABASE_URL,
     PORT,
+    WEBAPP_LAUNCH_URL,
     WEBAPP_URL,
     validate_config,
 )
@@ -99,7 +100,7 @@ async def main():
             await bot.set_chat_menu_button(
                 menu_button=MenuButtonWebApp(
                     text="🎮 Приложение",
-                    web_app=WebAppInfo(url=WEBAPP_URL),
+                    web_app=WebAppInfo(url=WEBAPP_LAUNCH_URL),
                 )
             )
         except Exception:

@@ -1,7 +1,7 @@
 from aiogram.types import InlineKeyboardMarkup, WebAppInfo
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from config import WEBAPP_URL
+from config import WEBAPP_LAUNCH_URL, WEBAPP_URL
 
 
 def get_task_keyboard(assignment_id: int, has_answer: bool) -> InlineKeyboardMarkup:
@@ -16,7 +16,7 @@ def get_task_keyboard(assignment_id: int, has_answer: bool) -> InlineKeyboardMar
 def main_menu_kb() -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     if WEBAPP_URL:
-        kb.button(text="🎮 Открыть приложение", web_app=WebAppInfo(url=WEBAPP_URL))
+        kb.button(text="🎮 Открыть приложение", web_app=WebAppInfo(url=WEBAPP_LAUNCH_URL))
     kb.button(text="🧙 Герой", callback_data="menu:hero")
     kb.button(text="🎯 Квест дня", callback_data="menu:quest")
     kb.button(text="🗺 Карта", callback_data="menu:map")

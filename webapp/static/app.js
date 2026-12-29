@@ -401,7 +401,7 @@
             ${canFree ? "Бесплатный прокрут сегодня доступен" : `Платный прокрут — ${cost} 🪶`}
           </div>
         </div>
-        <div class="wheel-wrapper">
+        <div class="wheel-wrapper" style="pointer-events:none">
           <div class="wheel" id="wheel">
             ${wheel.sectors.map((s, i) => {
               const angle = (i * 45) + (360 / wheel.sectors.length / 2);
@@ -414,7 +414,7 @@
           </div>
           <div class="wheel-pointer">▲</div>
         </div>
-        <div class="wheel-actions">
+        <div class="wheel-actions" style="position:relative;z-index:2">
           <button class="btn btn-primary" data-action="spin-wheel">
             ${canFree ? "Крутить бесплатно" : `Крутить за ${cost} 🪶`}
           </button>
