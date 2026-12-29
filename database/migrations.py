@@ -29,6 +29,7 @@ _COLUMNS: dict[str, dict[str, str]] = {
         "week_xp": "INTEGER NOT NULL DEFAULT 0",
         "week_start": "DATE",
         "last_spin_date": "DATE",
+        "slot_spins": "INTEGER NOT NULL DEFAULT 0",
         "active_title_code": "VARCHAR(50)",
     },
     "topics": {

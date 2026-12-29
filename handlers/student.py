@@ -85,6 +85,8 @@ def _result_lines(result: dict, assignment: DailyAssignment) -> list[str]:
             f"🎯 Квест «{html.escape(qr['title'])}» выполнен: "
             f"+{qr['xp']} XP, +{qr['coins']} 🪶"
         )
+    if result.get("slot_spin_earned"):
+        lines.append("🎰 +1 жетон прокрута игрового автомата!")
     return lines
 
 

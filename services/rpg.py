@@ -86,6 +86,18 @@ SPIN_SECTORS = [
 ]
 SPIN_PAID_COST = 20
 
+# Игровой автомат: другие призы и своя механика — прокрут за правильный ответ.
+SLOT_REWARDS = [
+    {"id": 0, "symbol": "🍒", "label": "Вишня", "type": "coins", "value": 10, "weight": 28, "rarity": "common"},
+    {"id": 1, "symbol": "🍋", "label": "Лимон", "type": "xp", "value": 15, "weight": 24, "rarity": "common"},
+    {"id": 2, "symbol": "🔔", "label": "Колокол", "type": "coins", "value": 25, "weight": 18, "rarity": "uncommon"},
+    {"id": 3, "symbol": "🎁", "label": "Подарок", "type": "item", "item_code": "hint", "value": 1, "weight": 12, "rarity": "uncommon"},
+    {"id": 4, "symbol": "💎", "label": "Алмаз", "type": "xp", "value": 40, "weight": 8, "rarity": "rare"},
+    {"id": 5, "symbol": "⭐", "label": "Звезда", "type": "item", "item_code": "avatar_star", "value": 1, "weight": 5, "rarity": "rare"},
+    {"id": 6, "symbol": "🧊", "label": "Ледяной куб", "type": "item", "item_code": "streak_freeze", "value": 1, "weight": 3, "rarity": "epic"},
+    {"id": 7, "symbol": "👑", "label": "Премиум на 24 часа", "type": "premium", "value": 1, "weight": 2, "rarity": "legendary"},
+]
+
 PREMIUM_ITEM_CODE = "premium_week"
 PREMIUM_DAYS = 7
 PREMIUM_XP_MULTIPLIER = 1.5
@@ -550,6 +562,7 @@ async def complete_task(
                 "new_level": user.level,
                 "awarded_achievements": [],
                 "quest_reward": None,
+                "slot_spin_earned": 0,
                 "already_completed": True,
             }
         return await _complete_task_locked(
@@ -661,6 +674,8 @@ async def _complete_task_locked(
     assignment.is_correct = True
     assignment.completed_at = utcnow()
     assignment.answered_at = utcnow()
+    # Правильный ответ даёт жетон прокрута игрового автомата.
+    user.slot_spins = int(user.slot_spins or 0) + 1
 
     return {
         "earned_xp": xp,
@@ -679,6 +694,7 @@ async def _complete_task_locked(
         "season_newly_unlocked": season_result.get("newly_unlocked", []) if season_result.get("ok") else [],
         "new_cards": new_cards,
         "quest_reward": quest_reward,
+        "slot_spin_earned": 1,
     }
 
 
@@ -1195,6 +1211,75 @@ async def _spin_wheel_locked(session: AsyncSession, user: User, paid: bool) -> d
         "can_spin_free": False,
         "next_spin_paid_cost": SPIN_PAID_COST,
     }
+
+
+async def spin_slot_machine(session: AsyncSession, user: User) -> dict:
+    """Прокрут игрового автомата за жетон, полученный за правильный ответ."""
+    async with user_lock(user.id):
+        await session.refresh(user)
+        spins = int(user.slot_spins or 0)
+        if spins <= 0:
+            return {
+                "ok": False,
+                "error": "Нет жетонов прокрута. Ответь правильно на задание, чтобы получить прокрут.",
+            }
+
+        user.slot_spins = spins - 1
+        weights = [reward["weight"] for reward in SLOT_REWARDS]
+        reward = random.choices(SLOT_REWARDS, weights=weights, k=1)[0]
+        reward_type = reward["type"]
+        value = reward["value"]
+
+        xp_gained = 0
+        coins_gained = 0
+        item_gained = None
+        premium_gained = False
+
+        if reward_type == "coins":
+            user.coins += value
+            coins_gained = value
+        elif reward_type == "xp":
+            user.xp += value
+            user.week_xp = (user.week_xp or 0) + value
+            user.daily_xp += value
+            xp_gained = value
+            await check_and_apply_level_up(user)
+        elif reward_type == "item":
+            item_code = reward["item_code"]
+            item_gained = item_code
+            item = (await session.execute(
+                select(Item).where(Item.code == item_code)
+            )).scalar_one_or_none()
+            if item:
+                inv = (await session.execute(
+                    select(Inventory).where(
+                        Inventory.user_id == user.id,
+                        Inventory.item_id == item.id,
+                    )
+                )).scalar_one_or_none()
+                if inv:
+                    inv.quantity += 1
+                else:
+                    session.add(Inventory(user_id=user.id, item_id=item.id, quantity=1))
+        elif reward_type == "premium":
+            now = utcnow()
+            base = user.premium_until if user.premium_until and user.premium_until > now else now
+            user.premium_until = base + timedelta(days=1)
+            premium_gained = True
+
+        return {
+            "ok": True,
+            "reward": reward,
+            "spins": user.slot_spins,
+            "coins": user.coins,
+            "xp": user.xp,
+            "level": user.level,
+            "xp_gained": xp_gained,
+            "coins_gained": coins_gained,
+            "item_gained": item_gained,
+            "premium_gained": premium_gained,
+            "premium_until": user.premium_until.isoformat() if user.premium_until else None,
+        }
 
 
 # ─────────────────────────── Дуэли ───────────────────────────

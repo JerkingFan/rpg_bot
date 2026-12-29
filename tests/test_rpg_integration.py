@@ -10,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 from database.models import Base, DailyAssignment, Inventory, Item, Task, Topic, User
 from services.daily_tasks import assign_daily_tasks
 from services.rpg import (
+    SLOT_REWARDS,
     answer_boss,
     boss_current_task,
     buy_item,
@@ -20,6 +21,7 @@ from services.rpg import (
     premium_active,
     premium_days_left,
     register_wrong_attempt,
+    spin_slot_machine,
     start_boss,
 )
 
@@ -114,7 +116,33 @@ class RpgLoopTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(second["earned_coins"], 0)
             self.assertEqual(user.xp, xp_after_first)
             self.assertEqual(user.coins, coins_after_first)
+            self.assertEqual(user.slot_spins, 1)
             self.assertGreater(first["earned_xp"], 0)
+
+    async def test_complete_task_gives_slot_spin(self):
+        result = await self._complete(self.tasks[0], 0)
+        self.assertEqual(result.get("slot_spin_earned"), 1)
+        async with self.session_factory() as s:
+            user = await s.get(User, self.user_id)
+            self.assertEqual(user.slot_spins, 1)
+
+    async def test_slot_machine_consumes_spin_and_rewards(self):
+        async with self.session_factory() as s:
+            user = await s.get(User, self.user_id)
+            user.slot_spins = 1
+            await s.commit()
+            with patch("services.rpg.random.choices", return_value=[SLOT_REWARDS[0]]):
+                result = await spin_slot_machine(s, user)
+            await s.commit()
+
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["spins"], 0)
+            self.assertEqual(result["reward"]["id"], 0)
+            self.assertEqual(result["coins_gained"], 10)
+            self.assertEqual(user.coins, 10)
+
+            empty = await spin_slot_machine(s, user)
+            self.assertFalse(empty["ok"])
 
     async def test_assign_daily_tasks_is_idempotent(self):
         with patch("services.daily_tasks.async_session", self.session_factory):

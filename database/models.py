@@ -45,6 +45,8 @@ class User(Base):
 
     # Колесо фортуны
     last_spin_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Игровой автомат: жетоны прокрута за правильные ответы
+    slot_spins: Mapped[int] = mapped_column(Integer, default=0)
 
     # Титулы
     active_title_code: Mapped[str | None] = mapped_column(String(50), nullable=True)

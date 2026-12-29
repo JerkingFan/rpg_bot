@@ -18,6 +18,9 @@
     shop: null,
     wheel: null,
     wheelAngle: 0,
+    slot: null,
+    slotLastSymbol: "🍒",
+    slotSpinning: false,
     titles: null,
     duels: null,
     duelStats: null,
@@ -194,7 +197,7 @@
     state.error = null;
     render();
     try {
-      const [me, tasks, map, shop, spin, titles, duels, sprint, season, cards] = await Promise.all([
+      const [me, tasks, map, shop, spin, titles, duels, sprint, season, cards, slot] = await Promise.all([
         api("/api/me"),
         api("/api/tasks"),
         api("/api/map"),
@@ -205,6 +208,7 @@
         api("/api/sprint"),
         api("/api/season"),
         api("/api/cards"),
+        api("/api/slot"),
       ]);
       state.me = me;
       state.tasks = tasks.tasks || [];
@@ -218,6 +222,7 @@
       state.season = season;
       state.cards = cards?.cards || [];
       state.cardStats = cards?.stats || null;
+      state.slot = slot;
     } catch (error) {
       state.error = error;
     }
@@ -227,9 +232,14 @@
   }
 
   async function refreshCore() {
-    const [me, tasks] = await Promise.all([api("/api/me"), api("/api/tasks")]);
+    const [me, tasks, slot] = await Promise.all([
+      api("/api/me"),
+      api("/api/tasks"),
+      api("/api/slot"),
+    ]);
     state.me = me;
     state.tasks = tasks.tasks || [];
+    state.slot = slot;
   }
 
   // ─────────────────────────── Рендер ───────────────────────────
@@ -444,6 +454,41 @@
     `;
   }
 
+  function slotHtml() {
+    const slot = state.slot;
+    if (!slot) return "";
+
+    const spins = Number(slot.spins || 0);
+    const symbol = esc(state.slotLastSymbol || "🍒");
+    const reels = [0, 1, 2].map((i) => `
+      <div class="slot-reel" id="slot-reel-${i}">${symbol}</div>
+    `).join("");
+
+    return `
+      <section class="card slot-card">
+        <div class="wheel-head">
+          <div>
+            <div class="wheel-title">🎰 Игровой автомат</div>
+            <div class="wheel-sub">Прокрут за правильный ответ на задание</div>
+          </div>
+          <div class="slot-tokens" title="Жетоны прокрута">🎟 ${spins}</div>
+        </div>
+        <div class="slot-machine">
+          <div class="slot-window" id="slot-window">${reels}</div>
+        </div>
+        <button type="button" class="btn btn-primary wheel-spin-btn" data-action="spin-slot">
+          ${spins > 0 ? `Крутить автомат · 🎟 ${spins}` : "Нужен правильный ответ"}
+        </button>
+        <div class="slot-note">
+          ${spins > 0
+            ? "Каждый правильный ответ даёт ещё один жетон прокрута"
+            : "Ответь правильно на задание — получишь жетон прокрута"}
+        </div>
+        <div class="slot-prizes">🍒 · 🍋 · 🔔 · 🎁 · 💎 · ⭐ · 🧊 · 👑</div>
+      </section>
+    `;
+  }
+
   function miniTaskHtml(task) {
     return `
       <div class="card task-card" data-action="go-tasks" style="cursor:pointer">
@@ -549,6 +594,7 @@
       ${weekLeaderboardHtml()}
       ${questHtml()}
       ${wheelHtml()}
+      ${slotHtml()}
       ${mistakeBookCardHtml()}
       <div class="card" style="margin-top:12px">
         <div class="xp-line"><span>Заданий закрыто</span><span>${today.completed} / ${today.total || 3}</span></div>
@@ -2469,6 +2515,7 @@
         const reward = result.reward || {};
         let message = `+${reward.xp || 0} XP, +${reward.coins || 0} 🪶`;
         if (reward.quest_reward) message += " · квест выполнен!";
+        if (reward.slot_spin) message += " · 🎰 +1 прокрут автомата!";
         toast(message, "good");
       } else if (result.status === "wrong") {
         haptic("error");
@@ -2626,6 +2673,78 @@
     else if (sector.type === "jackpot") msg = `👑 ДЖЕКПОТ! +${sector.value} 🪶 и +${sector.value} XP!`;
 
     toast(`${sector.label} — ${msg}`, "good");
+  }
+
+  async function spinSlot(button) {
+    const slot = state.slot;
+    if (!slot || state.slotSpinning) return;
+
+    const spins = Number(slot.spins || 0);
+    if (spins <= 0) {
+      toast("Нет жетонов прокрута. Ответь правильно на задание — получишь жетон!", "bad");
+      return;
+    }
+
+    const originalLabel = button.textContent;
+    state.slotSpinning = true;
+    button.dataset.spinning = "1";
+    button.disabled = true;
+    button.textContent = "Крутим…";
+
+    const symbols = ["🍒", "🍋", "🔔", "🎁", "💎", "⭐", "🧊", "👑"];
+    const reels = [0, 1, 2].map((i) => document.getElementById(`slot-reel-${i}`));
+    const timers = reels.map((reel, idx) => {
+      if (!reel) return null;
+      let cursor = idx;
+      return window.setInterval(() => {
+        cursor = (cursor + 1) % symbols.length;
+        reel.textContent = symbols[cursor];
+      }, 70 + idx * 20);
+    });
+
+    try {
+      const result = await api("/api/slot/spin", { method: "POST" });
+      if (!result.ok) {
+        throw new Error(result.error || "Не удалось крутить автомат");
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 1800));
+      timers.forEach((timer) => timer && window.clearInterval(timer));
+
+      const reward = result.reward || {};
+      const symbol = reward.symbol || "✨";
+      reels.forEach((reel) => {
+        if (!reel) return;
+        reel.textContent = symbol;
+        reel.classList.add("win");
+      });
+      state.slotLastSymbol = symbol;
+      showSlotReward(result);
+      haptic("success");
+
+      state.slotSpinning = false;
+      button.dataset.spinning = "";
+      button.disabled = false;
+      button.textContent = originalLabel;
+      await loadAll();
+    } catch (error) {
+      timers.forEach((timer) => timer && window.clearInterval(timer));
+      state.slotSpinning = false;
+      toast(error.message, "bad");
+      button.dataset.spinning = "";
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
+
+  function showSlotReward(result) {
+    const reward = result.reward || {};
+    const symbol = reward.symbol || "✨";
+    let msg = "";
+    if (reward.type === "coins") msg = `+${reward.value} 🪶 пепла!`;
+    else if (reward.type === "xp") msg = `+${reward.value} XP!`;
+    else if (reward.type === "item") msg = "предмет в инвентарь!";
+    else if (reward.type === "premium") msg = "премиум активен 24 часа!";
+    toast(`${symbol} ${reward.label || "Приз"} — ${msg}`, "good");
   }
 
   async function activateTitle(code) {
@@ -3144,6 +3263,7 @@
     if (action === "open-mistakes") return openMistakes();
     if (action === "open-notifications") return openNotificationSettings();
     if (action === "spin-wheel") return spinWheel(target);
+    if (action === "spin-slot") return spinSlot(target);
     if (action === "activate-title") return activateTitle(target.dataset.code);
     if (action === "accept-duel") return acceptDuel(Number(target.dataset.id));
     if (action === "challenge-duel") return challengeDuelFromInput();
@@ -3294,15 +3414,19 @@
     // Страховка: если поверх кнопки спина окажется перекрывающий элемент,
     // всё равно запускаем прокрут по координатам клика в пределах кнопки.
     document.addEventListener("click", (event) => {
-      const clickedAction = event.target?.closest?.("[data-action]");
-      if (clickedAction?.dataset?.action === "spin-wheel") return;
-      const btn = view.querySelector('[data-action="spin-wheel"]');
-      if (!btn || btn.disabled) return;
-      const r = btn.getBoundingClientRect();
-      if (r.width && r.height &&
-          event.clientX >= r.left && event.clientX <= r.right &&
-          event.clientY >= r.top && event.clientY <= r.bottom) {
-        spinWheel(btn);
+      const clickedAction = event.target?.closest?.("[data-action]")?.dataset?.action;
+      if (clickedAction === "spin-wheel" || clickedAction === "spin-slot") return;
+      for (const action of ["spin-wheel", "spin-slot"]) {
+        const btn = view.querySelector(`[data-action="${action}"]`);
+        if (!btn || btn.disabled) continue;
+        const r = btn.getBoundingClientRect();
+        if (r.width && r.height &&
+            event.clientX >= r.left && event.clientX <= r.right &&
+            event.clientY >= r.top && event.clientY <= r.bottom) {
+          if (action === "spin-wheel") spinWheel(btn);
+          else spinSlot(btn);
+          return;
+        }
       }
     }, true);
     view.addEventListener("input", onViewInput);

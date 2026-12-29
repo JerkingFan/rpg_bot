@@ -36,6 +36,8 @@ from services.rpg import (
     SKILLS,
     SPIN_PAID_COST,
     SPIN_SECTORS,
+    SLOT_REWARDS,
+    spin_slot_machine,
     answer_boss,
     boss_current_task,
     buy_item,
@@ -131,6 +133,7 @@ def _user_stats(user: User) -> dict:
         "quiet_from": int(user.quiet_from or 0),
         "quiet_to": int(user.quiet_to or 0),
         "last_spin_date": user.last_spin_date.isoformat() if user.last_spin_date else None,
+        "slot_spins": int(user.slot_spins or 0),
         "active_title_code": user.active_title_code,
     }
 
@@ -757,6 +760,7 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                         "new_level": result["new_level"],
                         "achievements": [a.title for a in result["awarded_achievements"]],
                         "quest_reward": result["quest_reward"],
+                        "slot_spin": result.get("slot_spin_earned", 0),
                         "premium_active": result.get("premium_active", False),
                     },
                     "user": _user_stats(user),
@@ -978,6 +982,25 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                 "new_xp": result["xp"],
                 "new_level": user.level,
             }
+
+    @app.get("/api/slot")
+    async def api_slot_info(user_id: int = Depends(current_user_id)):
+        async with async_session() as session:
+            user = await _require_user(session, user_id)
+            return {
+                "spins": int(user.slot_spins or 0),
+                "rewards": SLOT_REWARDS,
+            }
+
+    @app.post("/api/slot/spin")
+    async def api_slot_spin(user_id: int = Depends(current_user_id)):
+        async with async_session() as session:
+            user = await _require_user(session, user_id)
+            result = await spin_slot_machine(session, user)
+            await session.commit()
+            if not result["ok"]:
+                raise HTTPException(status_code=400, detail=result["error"])
+            return result
 
     @app.get("/api/sprint")
     async def api_sprint(user_id: int = Depends(current_user_id)):
