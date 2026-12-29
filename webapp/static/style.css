@@ -1146,6 +1146,9 @@ body[data-theme="light"] {
   width: 260px;
   height: 260px;
   margin: 0 auto 12px;
+  /* Колесо не интерактивно: выступающие квадраты секторов (200×200)
+     не должны перехватывать клики по кнопке под колесом. */
+  pointer-events: none;
 }
 .wheel {
   position: relative;
@@ -1189,6 +1192,8 @@ body[data-theme="light"] {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
 }
 .wheel-actions {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
