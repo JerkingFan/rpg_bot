@@ -1689,3 +1689,8 @@ body[data-theme="light"] {
 .city-nav button{padding:9px 11px;border:0;border-radius:10px;background:#1f334a;color:#cfff6c;font:inherit;cursor:pointer}
 
 body:has(.city-host){overflow:hidden}
+
+.city-host.city-wide{box-sizing:border-box;inset:0 auto auto 0;transform-origin:top left;overflow:hidden}
+.city-wide .city-nav{padding:3px 8px;font-size:11px}
+.city-wide .city-nav button{padding:6px 10px}
+.city-wide iframe{height:0;min-width:0}

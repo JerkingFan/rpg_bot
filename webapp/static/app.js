@@ -586,6 +586,53 @@
   // Город работает внутри текущего Mini App. Подпись Telegram остаётся в заголовках API.
   let cityFrame = null;
   let citySession = "";
+  let restoreCityScreen = null;
+  function landscapeCity(host) {
+    const mobile = ["android", "android_x", "ios"].includes(tg?.platform)
+      || matchMedia("(pointer: coarse)").matches;
+    if (!mobile) return () => {};
+    const native = !!tg?.isVersionAtLeast?.("8.0");
+    const requestFull = native && !tg.isFullscreen;
+    const orientation = window.screen.orientation;
+    let active = true, locked = false, pending = false, useNative = false;
+    const events = ["fullscreenChanged", "safeAreaChanged", "contentSafeAreaChanged", "viewportChanged"];
+    function layout() {
+      if (!active) return;
+      const w = window.innerWidth, h = window.innerHeight;
+      const turn = h > w;
+      const inset = side => (tg?.safeAreaInset?.[side] || 0) + (tg?.contentSafeAreaInset?.[side] || 0);
+      const edges = turn ? ["right", "bottom", "left", "top"] : ["top", "right", "bottom", "left"];
+      host.style.width = (turn ? h : w) + "px";
+      host.style.height = (turn ? w : h) + "px";
+      host.style.transform = turn ? "translateX(" + w + "px) rotate(90deg)" : "none";
+      host.style.padding = edges.map(side => "max(env(safe-area-inset-" + side + ", 0px), " + inset(side) + "px)").join(" ");
+      if (!turn && native && !tg.isOrientationLocked && !locked) {
+        try { tg.lockOrientation(); locked = true; } catch (_) {}
+      }
+      if (turn && !pending && !useNative && orientation?.lock && (!requestFull || tg.isFullscreen)) {
+        pending = true;
+        Promise.resolve().then(() => orientation.lock("landscape")).then(() => {
+          if (active) useNative = true;
+          else orientation.unlock?.();
+        }).catch(() => {}).finally(() => { pending = false; });
+      }
+    }
+    host.classList.add("city-wide");
+    window.addEventListener("resize", layout);
+    if (native) events.forEach(event => tg.onEvent(event, layout));
+    layout();
+    if (requestFull) { try { tg.requestFullscreen(); } catch (_) {} }
+    return () => {
+      active = false;
+      window.removeEventListener("resize", layout);
+      if (native) events.forEach(event => tg.offEvent(event, layout));
+      if (locked) { try { tg.unlockOrientation(); } catch (_) {} }
+      if (useNative) { try { orientation.unlock(); } catch (_) {} }
+      if (requestFull && tg.isFullscreen) { try { tg.exitFullscreen(); } catch (_) {} }
+    };
+  }
+
+
 
   async function closeCity(tab = "home") {
     if (!cityFrame) return;
@@ -594,6 +641,8 @@
         body:JSON.stringify([{type:"exit"}]), keepalive:true}).catch(()=>{});
     }
     citySession = "";
+    restoreCityScreen?.();
+    restoreCityScreen = null;
     cityFrame.parentElement.remove();
     cityFrame = null;
     document.getElementById("app").inert = false;
@@ -616,10 +665,11 @@
     cityFrame = document.createElement("iframe");
     cityFrame.title = "Неоново";
     cityFrame.allow = "fullscreen; autoplay";
-    cityFrame.src = "/city.html?v=1";
+    cityFrame.src = "/city.html?v=2";
     host.append(cityFrame);
     document.getElementById("app").inert = true;
     document.body.append(host);
+    restoreCityScreen = landscapeCity(host);
     tg?.expand();
     if (tg?.isVersionAtLeast?.('7.7')) tg.disableVerticalSwipes?.();
     tg?.BackButton?.onClick(exitCity);
