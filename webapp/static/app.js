@@ -228,7 +228,7 @@
     }
     state.loading = false;
     render();
-    if (!state.error) maybeShowOnboarding();
+    if (!state.error && !new URLSearchParams(location.search).has("city")) maybeShowOnboarding();
   }
 
   async function refreshCore() {
@@ -583,12 +583,74 @@
     `;
   }
 
+  // Город работает внутри текущего Mini App. Подпись Telegram остаётся в заголовках API.
+  let cityFrame = null;
+  let citySession = "";
+
+  async function closeCity(tab = "home") {
+    if (!cityFrame) return;
+    if (citySession) {
+      api("/api/city/sync", {method:"POST", headers:{"X-Player":citySession},
+        body:JSON.stringify([{type:"exit"}]), keepalive:true}).catch(()=>{});
+    }
+    citySession = "";
+    cityFrame.parentElement.remove();
+    cityFrame = null;
+    document.getElementById("app").inert = false;
+    tg?.BackButton?.offClick(exitCity);
+    tg?.BackButton?.hide();
+    if (tg?.isVersionAtLeast?.('7.7')) tg.enableVerticalSwipes?.();
+    try { await refreshCore(); } catch (_) {}
+    await switchTab(tab);
+  }
+  function exitCity() { closeCity(); }
+
+  async function openCity() {
+    if (!state.me?.user || cityFrame) return;
+    const host = document.createElement("div");
+    host.className = "city-host";
+    host.innerHTML = '<div class="city-nav"><button id="leave-city">← REBORN</button><span></span><button id="study-city">Задания →</button></div>';
+    host.querySelector("span").textContent = "Ур. " + state.me.user.level + " · " + state.me.user.xp + " XP · " + state.me.today.completed + "/" + state.me.today.total;
+    host.querySelector("#leave-city").onclick = exitCity;
+    host.querySelector("#study-city").onclick = () => closeCity("tasks");
+    cityFrame = document.createElement("iframe");
+    cityFrame.title = "Неоново";
+    cityFrame.allow = "fullscreen; autoplay";
+    cityFrame.src = "/city.html?v=1";
+    host.append(cityFrame);
+    document.getElementById("app").inert = true;
+    document.body.append(host);
+    tg?.expand();
+    if (tg?.isVersionAtLeast?.('7.7')) tg.disableVerticalSwipes?.();
+    tg?.BackButton?.onClick(exitCity);
+    tg?.BackButton?.show();
+  }
+  window.rebornCity = {
+    scope() { return String(state.me.user.id); },
+    profile() { return {level:state.me.user.level, done:state.me.today.completed, total:state.me.today.total}; },
+    async enter() {
+      const current = cityFrame;
+      if (!current) throw new Error("Город закрыт");
+      const data = await api("/api/city/enter",{method:"POST"});
+      if (cityFrame !== current) throw new Error("Сеанс завершён");
+      citySession = data.secret;
+      return data;
+    },
+    sync(batch, key) {
+      return api("/api/city/sync",{method:"POST",headers:{"X-Player":key},
+        body:JSON.stringify(batch),signal:AbortSignal.timeout(7000)});
+    }
+  };
+
+
+
   function homeHtml() {
     const today = state.me.today;
     const tasksPreview = state.tasks.slice(0, 3);
     const donePct = pct(today.completed, today.total || 3);
     return `
       ${heroCardHtml()}
+      <button class="city-link" data-action="go-city"><strong>Неоново　↗</strong><small>3D-город · общий бой · роботы</small></button>
       <div class="section-title">Сегодня <span class="link" data-action="go-tasks">все задания →</span></div>
       ${dailyReportHtml()}
       ${weekLeaderboardHtml()}
@@ -634,7 +696,7 @@
         </div>
       `;
     }
-    return header + tasks.map(taskCardHtml).join("");
+    return header + tasks.map(taskCardHtml).join("") + '<button class="btn btn-primary" data-action="go-city">Войти в Неоново</button>';
   }
 
   function taskCardHtml(task) {
@@ -3249,6 +3311,7 @@
     if (!target) return;
     const action = target.dataset.action;
 
+    if (action === "go-city") return openCity();
     if (action === "go-tasks") return switchTab("tasks");
     if (action === "go-map") return switchTab("map");
     if (action === "go-shop") return switchTab("shop");
@@ -3414,6 +3477,7 @@
     // Страховка: если поверх кнопки спина окажется перекрывающий элемент,
     // всё равно запускаем прокрут по координатам клика в пределах кнопки.
     document.addEventListener("click", (event) => {
+      if (cityFrame) return;
       const clickedAction = event.target?.closest?.("[data-action]")?.dataset?.action;
       if (clickedAction === "spin-wheel" || clickedAction === "spin-slot") return;
       for (const action of ["spin-wheel", "spin-slot"]) {
@@ -3436,6 +3500,7 @@
     modal.addEventListener("keydown", onModalKeydown);
     startTeacherAutoRefresh();
     await loadAll();
+    if (!state.error && new URLSearchParams(location.search).get("city") === "1") await openCity();
   }
 
   init();

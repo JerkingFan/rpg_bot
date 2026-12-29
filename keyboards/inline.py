@@ -13,6 +13,15 @@ def get_task_keyboard(assignment_id: int, has_answer: bool) -> InlineKeyboardMar
     return kb.as_markup()
 
 
+def city_kb() -> InlineKeyboardMarkup | None:
+    if not WEBAPP_URL:
+        return None
+    sep = "&" if "?" in WEBAPP_LAUNCH_URL else "?"
+    kb = InlineKeyboardBuilder()
+    kb.button(text="🌆 Войти в Неоново", web_app=WebAppInfo(url=f"{WEBAPP_LAUNCH_URL}{sep}city=1"))
+    return kb.as_markup()
+
+
 def main_menu_kb() -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     if WEBAPP_URL:

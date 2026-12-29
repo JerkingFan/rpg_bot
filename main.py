@@ -35,6 +35,7 @@ logging.basicConfig(level=logging.INFO)
 COMMANDS = [
     BotCommand(command="start", description="Начать"),
     BotCommand(command="app", description="Открыть приложение"),
+    BotCommand(command="city", description="Неоново · общий город"),
     BotCommand(command="hero", description="Карточка героя"),
     BotCommand(command="quest", description="Квест дня"),
     BotCommand(command="map", description="Карта знаний"),

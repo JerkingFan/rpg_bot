@@ -80,6 +80,7 @@ from services.rpg import (
 from utils.time import local_today, utcnow
 from webapp.deps import current_user_id, is_teacher
 from webapp.deps import require_user as _require_user
+from webapp.city import router as city_router
 from webapp.teacher import router as teacher_router
 
 logger = logging.getLogger(__name__)
@@ -1256,6 +1257,7 @@ def create_app(bot: Bot | None = None) -> FastAPI:
             stats = await get_collection_stats(session, user.id)
             return {"cards": cards, "stats": stats}
 
+    app.include_router(city_router)
     app.include_router(teacher_router)
 
     app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

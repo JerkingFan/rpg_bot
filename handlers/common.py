@@ -5,7 +5,7 @@ from aiogram.types import Message
 from config import DAILY_TASK_TIME
 from database.base import async_session
 from database.models import User
-from keyboards.inline import main_menu_kb
+from keyboards.inline import city_kb, main_menu_kb
 
 router = Router()
 
@@ -40,6 +40,7 @@ async def cmd_start(message: Message):
         "<b>Твоя петля:</b> квест дня → задачи → награда → карта → босс темы.\n\n"
         "<b>Команды:</b>\n"
         "/app — открыть приложение\n"
+        "/city — войти в Неоново\n"
         "/hero — карточка героя\n"
         "/quest — квест дня\n"
         "/map — карта знаний\n"
@@ -86,3 +87,19 @@ async def cmd_app(message: Message):
         reply_markup=main_menu_kb(),
         parse_mode="HTML",
     )
+
+
+@router.message(Command("city"))
+async def cmd_city(message: Message):
+    if message.chat.type != "private":
+        await message.answer("Открой личный чат с ботом и отправь /city.")
+        return
+    async with async_session() as session:
+        if not await session.get(User, message.from_user.id):
+            await message.answer("Сначала зарегистрируйся командой /start.")
+            return
+    kb = city_kb()
+    if kb is None:
+        await message.answer("Приложение пока не настроено.")
+        return
+    await message.answer("Неоново · общий город REBORN. Для совместного боя нажми «Отряд».", reply_markup=kb)
