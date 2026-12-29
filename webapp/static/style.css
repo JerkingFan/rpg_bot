@@ -1694,3 +1694,9 @@ body:has(.city-host){overflow:hidden}
 .city-wide .city-nav{padding:3px 8px;font-size:11px}
 .city-wide .city-nav button{padding:6px 10px}
 .city-wide iframe{height:0;min-width:0}
+
+.city-boxed{background:radial-gradient(ellipse at center,#203852,#080f1c 75%)}
+.city-boxed iframe{position:absolute;top:50%;left:50%;box-shadow:0 0 42px #58faff35}
+.city-hint{margin:auto auto 4%;font:600 12px system-ui;color:#b1c8df;text-align:center;padding:0 12px}
+.city-nav #city-full{background:#cfff6c;color:#102031;white-space:nowrap}
+@media(max-width:480px){.city-nav span:has(+ #city-full){display:none}}

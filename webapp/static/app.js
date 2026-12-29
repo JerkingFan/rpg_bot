@@ -590,7 +590,26 @@
   function landscapeCity(host) {
     const mobile = ["android", "android_x", "ios"].includes(tg?.platform)
       || matchMedia("(pointer: coarse)").matches;
-    if (!mobile) return () => {};
+    const frame = host.querySelector("iframe");
+    const nav = host.querySelector(".city-nav");
+    const full = document.createElement("button");
+    const hint = document.createElement("div");
+    if (!mobile) {
+      full.id = "city-full";
+      nav.querySelector("span").after(full);
+      hint.className = "city-hint";
+      hint.textContent = "Если окно осталось узким, нажми ⛶ вверху Telegram";
+      host.append(hint);
+      full.onclick = async () => {
+        if (document.fullscreenElement === host) return document.exitFullscreen();
+        if (native && tg.isFullscreen) return tg.exitFullscreen();
+        try {
+          await host.requestFullscreen();
+        } catch {
+          if (native) { try { tg.requestFullscreen(); } catch {} }
+        }
+      };
+    }
     const native = !!tg?.isVersionAtLeast?.("8.0");
     const requestFull = native && !tg.isFullscreen;
     const orientation = window.screen.orientation;
@@ -599,13 +618,31 @@
     function layout() {
       if (!active) return;
       const w = window.innerWidth, h = window.innerHeight;
-      const turn = h > w;
+      const turn = mobile && h > w;
       const inset = side => (tg?.safeAreaInset?.[side] || 0) + (tg?.contentSafeAreaInset?.[side] || 0);
       const edges = turn ? ["right", "bottom", "left", "top"] : ["top", "right", "bottom", "left"];
       host.style.width = (turn ? h : w) + "px";
       host.style.height = (turn ? w : h) + "px";
       host.style.transform = turn ? "translateX(" + w + "px) rotate(90deg)" : "none";
       host.style.padding = edges.map(side => "max(env(safe-area-inset-" + side + ", 0px), " + inset(side) + "px)").join(" ");
+      if (!mobile) {
+        full.textContent = document.fullscreenElement === host || tg?.isFullscreen ? "⛶ Свернуть" : "⛶ На весь экран";
+        const css = getComputedStyle(host);
+        const width = w - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+        const height = h - nav.offsetHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+        const boxed = width < height * 1.3;
+        host.classList.toggle("city-boxed", boxed);
+        hint.hidden = !boxed;
+        if (boxed) {
+          const logical = Math.max(900, width);
+          frame.style.width = logical + "px";
+          frame.style.height = Math.round(logical / 1.6) + "px";
+          frame.style.transform = "translate(-50%, -50%) scale(" + width / logical + ")";
+        } else {
+          frame.style.width = frame.style.height = frame.style.transform = "";
+        }
+        return;
+      }
       if (!turn && native && !tg.isOrientationLocked && !locked) {
         try { tg.lockOrientation(); locked = true; } catch (_) {}
       }
@@ -618,12 +655,15 @@
       }
     }
     host.classList.add("city-wide");
+    document.addEventListener("fullscreenchange", layout);
     window.addEventListener("resize", layout);
     if (native) events.forEach(event => tg.onEvent(event, layout));
     layout();
     if (requestFull) { try { tg.requestFullscreen(); } catch (_) {} }
     return () => {
       active = false;
+      document.removeEventListener("fullscreenchange", layout);
+      if (document.fullscreenElement === host) document.exitFullscreen().catch(() => {});
       window.removeEventListener("resize", layout);
       if (native) events.forEach(event => tg.offEvent(event, layout));
       if (locked) { try { tg.unlockOrientation(); } catch (_) {} }
