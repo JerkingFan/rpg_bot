@@ -670,14 +670,54 @@ body:not(.hub) #hud:not([hidden]):not(.paused)~#touchFight{display:flex;position
 body:not(.hub) aside{display:none}body:not(.hub) main{right:0}#channel{max-height:68vh;overflow:auto}#social{flex-wrap:wrap;width:94%;font-size:10px}#cityUI #call{bottom:42%;max-width:90vw}
 @media(max-width:680px){#cityUI #mobilePad{display:grid;position:absolute;grid-template-columns:repeat(3,43px);left:3%;gap:3px;touch-action:none}#cityUI #mobilePad button{touch-action:none;padding:11px}#cityUI #tips,#cityUI #brand{display:none}#cityUI #trail{max-height:24vh!important;width:39vw!important}#cityUI #radar{width:72px!important}#cityUI #trail span{display:none}#feed{top:17%;font-size:11px}#social{font-size:11px}#hud #score{font-size:11px}#hud #phase{font-size:11px}#squad{max-height:15vh;overflow:hidden}#touchFight{bottom:18%!important}#cityUI #toast{top:29%;font-size:11px}#cityUI #call{bottom:32%}#cityUI #funds{top:2%;left:2%;justify-content:space-between}#social{top:10%}#cityUI #trail{bottom:1%;width:41vw;max-height:29vh}#cityUI #trail button{padding:6px}#cityUI #mobilePad{bottom:2%}#cityUI #radar{bottom:124px;width:86px}
 body:not(.hub) section{width:93%;left:3%;top:auto;bottom:1%;transform:none;background:#071426e8;padding:8px;border-radius:13px;max-height:55vh}section h1,section center,#spin,#tag{display:none!important}#fields{height:22vh}nav{margin:0}#returnCity{top:10px}button.go{font-size:16px;margin:6px 0}#hud header.glass{left:2%;top:10%;width:96%}#hud footer{width:50%}#squad{top:23%}#hud article{padding:15px;width:94%}#solve{flex-direction:column}#solve #reply{width:100%}}}`;document.head.append(css);
-for(let b of padFight.querySelectorAll('button')){
- b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(b.dataset.bkey)keys[b.dataset.bkey]=1;else held=true};
- b.onlostpointercapture=()=>{if(b.dataset.bkey)keys[b.dataset.bkey]=0;else held=false}
+css.textContent += `
+html,body{overscroll-behavior:none}
+button,button *,#world,#mobilePad,#touchFight,#touchFight *{
+ -webkit-touch-callout:none;-webkit-user-select:none!important;user-select:none!important;
+ -webkit-tap-highlight-color:transparent;-webkit-user-drag:none
 }
+button{touch-action:manipulation}
+#mobilePad button,#touchFight button,#world{touch-action:none!important}
+#mobilePad button,#touchFight button{min-height:44px;min-width:44px}
+#mobilePad button.pressed,#touchFight button.pressed{box-shadow:inset 0 0 0 2px #8affec;filter:brightness(1.7)}
+input,textarea,#lines,#lines *{-webkit-user-select:text;user-select:text}
+`;
+const controls='button,#world,#mobilePad,#touchFight';
+for(const type of ['contextmenu','selectstart','dragstart']){
+ document.addEventListener(type,e=>{if(e.target.closest?.(controls))e.preventDefault()},true);
+}
+const fingers=new Map();
+function liftFinger(e){
+ const b=fingers.get(e.pointerId);
+ if(!b)return;
+ fingers.delete(e.pointerId);
+ if([...fingers.values()].includes(b))return;
+ b.classList.remove('pressed');
+ const code=b.dataset.key||b.dataset.bkey;
+ if(code)keys[code]=0;else held=false;
+}
+for(const b of document.querySelectorAll('#mobilePad button,#touchFight button')){
+ b.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+ b.onpointerdown=e=>{
+  e.preventDefault();
+  b.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId,b);
+  b.classList.add('pressed');
+  const code=b.dataset.key||b.dataset.bkey;
+  if(code)keys[code]=1;else held=true;
+ };
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=liftFinger;
+}
+function resetTouch(){
+ for(const pointerId of fingers.keys())liftFinger({pointerId});
+ touchAim=holdMouse=drag=null;
+}
+window.addEventListener('blur',resetTouch);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouch()});
 let touchAim=null;
 canvas.addEventListener('pointerdown',e=>{if(playing&&e.pointerType==='touch')touchAim=[e.clientX,e.clientY]});
 canvas.addEventListener('pointermove',e=>{if(touchAim&&playing&&!q&&e.pointerType==='touch'){yaw-=(e.clientX-touchAim[0])*.005;pitch=clamp(pitch-(e.clientY-touchAim[1])*.004,-.52,.62);touchAim=[e.clientX,e.clientY]}});
-canvas.addEventListener('pointerup',()=>touchAim=null);
+for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>touchAim=null);
 
 const arenaKey=onkeydown,arenaMove=onmousemove,arenaDown=canvas.onpointerdown;
 onkeydown=e=>{
@@ -692,7 +732,6 @@ canvas.onpointermove=e=>{if(mode==='arena'){if(drag!=null){angle+=(e.clientX-dra
 if(!holdMouse||document.pointerLockElement||mode!=='city')return;az-=(e.clientX-holdMouse[0])*.005;tilt=clamp(tilt+(e.clientY-holdMouse[1])*.004,-.08,.96);holdMouse=[e.clientX,e.clientY]};
 canvas.onpointerup=canvas.onpointercancel=()=>{holdMouse=drag=null};
 onmousemove=e=>{if(mode==='arena')arenaMove(e);else if(mode==='city'&&document.pointerLockElement){az-=e.movementX*.003;tilt=clamp(tilt+e.movementY*.003,-.08,.96)}};
-for(let b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[b.dataset.key]=1};b.onlostpointercapture=()=>keys[b.dataset.key]=0}
 function cityLoop(dt){if(performance.now()>toastUntil)$('#toast').hidden=true;if(mode==='city')townFrame(dt);else roomFrame(dt);composer.render()}
 
 // Клиент общего города

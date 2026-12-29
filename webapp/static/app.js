@@ -698,6 +698,7 @@
     if (!state.me?.user || cityFrame) return;
     const host = document.createElement("div");
     host.className = "city-host";
+    host.oncontextmenu = e => { if (e.target.closest(".city-nav")) e.preventDefault(); };
     host.innerHTML = '<div class="city-nav"><button id="leave-city">← REBORN</button><span></span><button id="study-city">Задания →</button></div>';
     host.querySelector("span").textContent = "Ур. " + state.me.user.level + " · " + state.me.user.xp + " XP · " + state.me.today.completed + "/" + state.me.today.total;
     host.querySelector("#leave-city").onclick = exitCity;
@@ -705,7 +706,7 @@
     cityFrame = document.createElement("iframe");
     cityFrame.title = "Неоново";
     cityFrame.allow = "fullscreen; autoplay";
-    cityFrame.src = "/city.html?v=2";
+    cityFrame.src = "/city.html?v=3";
     host.append(cityFrame);
     document.getElementById("app").inert = true;
     document.body.append(host);
