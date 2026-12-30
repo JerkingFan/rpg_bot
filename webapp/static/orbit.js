@@ -1,8 +1,11 @@
-import {workshop} from './studio.js?v=32';
-import {explorer} from './voyager.js?v=32';
-import {settlements} from './colonies.js?v=32';
+import {capital} from './capital.js?v=33';
+import {frontier} from './frontier.js?v=33';
+import {workshop} from './studio.js?v=33';
+import {explorer} from './voyager.js?v=33';
+import {settlements} from './colonies.js?v=33';
 const $=id=>document.getElementById(id);
 const titles=['Неоново','Селена','Арес'],planet=['Земля','Луна','Марс'],places=['city','selene','ares'];
+titles[11]='Аврора';titles[12]='Базальт';planet[11]=planet[12]='Колония';places[11]='aurora';places[12]='basalt';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const button=(label,action,hot=false)=>'<button data-cmd="'+action+'" class="'+(hot?'hot':'')+'">'+label+'</button>';
 const tile=s=>'<div class="tile">'+s+'</div>';
@@ -25,7 +28,8 @@ export function expedition(api){
  for(let i of [-1,1])box(crate,gold,i*.38,0,0,.075,.94,.76);
  marker.visible=crate.visible=false;
  let data,F,zone=0,busy=false,tab=0,flight=null,waypoint=null,selected=null,nearCmd='',seconds=0,filter=-1,refreshAt=0;
- const helm=$('helm'),studio=workshop(api),explore=explorer(api,(verb,target)=>send(verb,{target}));
+ const exchange=capital(),pioneer=frontier(api,post);
+ const helm=$('helm'),studio=workshop(api),explore=explorer(api,(verb,target)=>send(verb,{target}),pioneer);
  function steer(e){
   if(!flight)return;
   const b=helm.getBoundingClientRect();
@@ -54,7 +58,7 @@ export function expedition(api){
   $('voyager').hidden=true;const score=flight?.points;zone=id;flight=null;helm.hidden=true;
   document.body.classList.remove('launching');document.body.classList.toggle('spaceCity',!!id);
   $('skipLaunch').hidden=true;
-  const world=scene();world.add(marker,crate);
+  const world=scene();worlds.grow(data.frontier.sites);world.add(marker,crate);
   api.arrive(world,0,id?21:40);release();
   notify(titles[id]+' · '+planet[id]+(score!=null?' · Кольца '+score+'/3':''))
  }
@@ -75,7 +79,7 @@ export function expedition(api){
   return true
  }
  function accept(result){
-  data=result;F=result.freight;
+  data=result;F=result.freight;pioneer.refresh(result);worlds.grow(result.frontier.sites);
   refreshAt=Date.now()+20000;
   if(F.planet!==zone&&!flight&&api.available())land(F.planet);
   if(!F.job&&selected&&!F.offers.some(o=>o.src===selected.src&&o.dst===selected.dst&&o.item===selected.item))selected=null
@@ -90,7 +94,7 @@ export function expedition(api){
   if(!data)return;
   const p=data.me,j=F.job,firm=data.civic.company;
   $('orbTitle').textContent=titles[zone]+'   /   '+p.cash+' ₭';
-  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
+  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python','Акции','Колонии'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
   let h='';
   if(tab===0){
    if(j){
@@ -100,7 +104,7 @@ export function expedition(api){
    }
    h+='<p>Доставлено '+(p.shipments||0)+' · во всей сети '+F.delivered+'. Одна посылка за рейс. Погрузка и сдача в радиусе 5 м. Каждый цикл длится '+data.period/60+' мин.</p>';
    if(!j){
-    if(F.offers.length>6)h+='<div class="row">'+['Все',...titles].map((x,i)=>button(x,'filter:'+(i-1),filter===i-1)).join('')+'</div><br>';
+    if(F.offers.length>6)h+='<div class="row">'+['Все',...titles.slice(0,3)].map((x,i)=>button(x,'filter:'+(i-1),filter===i-1)).join('')+'</div><br>';
     else filter=-1;
     h+='<div class="grid">'+F.offers.map((o,i)=>{
      const src=find(o.src),dst=find(o.dst);
@@ -115,8 +119,8 @@ export function expedition(api){
    const dock=find(zone);
    h='<div class="banner"><span class="tag">КОСМОДРОМ · '+planet[zone]+'</span><p>'+(here(dock)?'Корабль готов. Перелёт бесплатный.':'До старта '+Math.ceil(dist(dock))+' м. Подойди к посадочному кольцу.')+'</p>'+
     (here(dock)?'':button('Маршрут к доку','go:'+zone,true))+'</div><div class="grid">';
-   h+='<div class="tile"><span class="tag">СВОБОДНЫЙ ПОЛЁТ　'+(p.atlas?.length||0)+'/8</span><p>Пилотируй корабль, исследуй объекты и выбирай посадку. Вымышленный сектор с условными расстояниями.</p>'+button(here(dock)?'Выйти в космос':'К стартовой площадке',here(dock)?'launch':'go:'+zone,true)+'</div>';
-   titles.forEach((v,i)=>{
+   h+='<div class="tile"><span class="tag">СВОБОДНЫЙ ПОЛЁТ　'+(p.atlas?.length||0)+'/13</span><p>Пилотируй корабль, исследуй объекты и выбирай посадку. Вымышленный сектор с условными расстояниями.</p>'+button(here(dock)?'Выйти в космос':'К стартовой площадке',here(dock)?'launch':'go:'+zone,true)+'</div>';
+   titles.slice(0,3).forEach((v,i)=>{
     const dest=F.job?find(F.job.dst):selected?find(selected.src):null;
     h+=tile('<div class="row"><div><span class="tag">'+planet[i]+'</span><br><b>'+v+'</b></div><div class="planet" style="--p:'+['#4daff8','#a6b0d1','#ee7955'][i]+'"></div></div><p>'+['Производство и компании','Добыча льда','Добыча руды'][i]+'</p>'+
     (i===zone?i?button('К месторождению','go:'+(i+2)):'Вы здесь':button(here(dock)?'Лететь'+(dest?.zone===i?' · по заказу':''):'К космодрому',here(dock)?'fly:'+i:'go:'+zone,dest?.zone===i)))
@@ -146,9 +150,20 @@ export function expedition(api){
     tile('<b>Пилоты · доставок</b>'+(F.ranking.map(([count,id,stars])=>'<p class="row">'+(id===p.code?'Ты':'№'+id)+' · ✦ '+stars+'<span class="tag">'+count+'</span></p>').join('')||'<p>Совершите первую доставку.</p>'))+'</div><br><div class="grid">'+F.log.map(l=>tile('<span class="tag">'+new Date(l.tick*data.period*1000).toLocaleTimeString('ru-RU')+' · '+F.goods[l.item]+'</span><p>'+esc(l.src)+' → '+esc(l.dst)+'</p>Продавцу '+l.price+' ₭ · пилоту '+l.fee+' ₭')).join('')+'</div>'
   }
   if(tab===5)h=studio.view(data,F);
+  if(tab===6)h=exchange.view(data);
+  if(tab===7)h=pioneer.view(zone);
   content.innerHTML=h;
+  if(tab===6)exchange.bind(data,render,(...args)=>post(...args).catch(e=>status.textContent=e.message));
   if(tab===5)studio.bind(data,F,api,r=>{accept(r);if(tab===5)render()});
   if(tab===3)$('observe').onsubmit=e=>{e.preventDefault();send('observe',{title:$('observe').querySelector('input').value,target:p.science||0})}
+ }
+ async function post(op,verb,extra){
+  if(busy)throw Error('Дождись ответа сервера');
+  busy=true;status.textContent='Отправляем…';
+  try{
+   const r=await api.net({op,verb,rev:data.me.rev,...extra});
+   accept(r);render();status.textContent=r.filled||'';return status.textContent
+  }finally{busy=false}
  }
  async function send(verb='',extra={}){
   if(busy)return;
@@ -200,7 +215,7 @@ export function expedition(api){
   }
   if(op==='yes')send('line',{item:i})
  });
- window.addEventListener('keydown',e=>{if(e.target.id==='code32'){if(e.code!=='Escape')e.stopPropagation();if(e.key==='Tab'||e.key==='Enter')e.target.onkeydown(e);return}if(flight)flight.keys[e.code]=1;if(menu.open||flight)e.stopImmediatePropagation()},true);
+ window.addEventListener('keydown',e=>{if(e.target.id==='code32'){if(e.code!=='Escape')e.stopPropagation();if(e.key==='Tab'||e.key==='Enter')e.target.onkeydown(e);return}if($('mining33').open){e.stopImmediatePropagation();return}if(flight)flight.keys[e.code]=1;if(menu.open||flight)e.stopImmediatePropagation()},true);
  action.onclick=()=>open(nearCmd==='port'?1:0);
  hud.onclick=()=>{selected=null;waypoint=null;if(F?.job)open()};
  function draw(dt){
@@ -217,7 +232,7 @@ export function expedition(api){
    if(r===85){circle(x,y,21,'#456088',true);circle(x+21*Math.cos(seconds*13),y+21*Math.sin(seconds*13),4,'white')}
   }
  }
- function update(dt,az){
+ function update(dt,az){pioneer.update();
   draw(dt);studio.frame(api.available()&&!flight?scene():null,zone,performance.now()/1000,data,F);
   const show=api.available()&&!flight;
   $('orbitOpen').hidden=!show;

@@ -38,7 +38,67 @@ function sky(world,kind){
 }
 export function settlements({box,orb,cyl,ring,glow,group,board,inst}){
  const worlds=[],ice=glow('#55ffe6'),fire=glow('#ffb242'),white='#edf3ff',ink='#192741';
- function make(id){
+  function outpost(id){
+  const scene=new T.Scene(),hot=id===12,neon=hot?glow('#ff825c'):glow('#50ffbf'),stone=hot?'#403655':'#257981',ground=group(scene),walls=[],levels=[];
+  sky(scene,hot?2:1);
+  scene.fog=new T.FogExp2(hot?'#932f42':'#143a58',.009);
+  const planet=globe(hot?2:0,26);planet.position.set(6,23,-96);scene.add(planet);
+  const band=ring(scene,neon,6,23,-96,35,.54);band.rotation.set(.21,.16,.3);
+  box(ground,stone,0,-.55,0,240,1,240);
+  for(let i=0;i<42;i++){
+   const a=i*2.39,r=56+i%17,h=7+Math.sin(i)*5;
+   const mount=group(ground,Math.cos(a)*r,0,Math.sin(a)*r);
+   cyl(mount,ink,0,h*.45,0,8,h,8);
+   cyl(mount,neon,0,h*.9,0,8.3,.24,8.3);
+   orb(mount,stone,0,h*.94,0,8.2,5,8.2)
+  }
+  for(const a of [-22,0,22]){
+   for(const axis of [0,1]){
+    const road=group(ground);road.rotation.y=axis*Math.PI/2;
+    box(road,ink,a,.02,0,9,.09,80);
+    for(const s of [-1,1])box(road,neon,a+s*4.25,.075,0,.1,.036,80)
+   }
+  }
+  for(let x of [-33,-11,11,33])for(let z of [-33,-11,11,33]){
+   const g=group(ground,x,0,z);walls.push({x,z,r:6.5});
+   const lvl=Math.max(Math.abs(x),Math.abs(z))>20?2+(x+z+66)/22%3:1;
+   cyl(g,ink,0,.39,0,12,.78,12);
+   ring(g,neon,0,.83,0,5.75,.066);
+   const house=group(scene,x,0,z);levels.push({house,lvl});
+   if(hot){
+    for(let i=0;i<5;i++){
+     const deck=group(house);deck.rotation.y=.27*i;
+     box(deck,i%2?stone:white,0,2+i*2.1,0,8-i*.8,1.9,8-i*.8);
+     box(deck,neon,0,3+i*2.1,0,8.1-i*.8,.12,8.1-i*.8)
+    }
+   }else{
+    cyl(house,white,0,2.1,0,10,2.6,10);
+    orb(house,'#44c4bd',0,3.4,0,10.4,9.3,10.4);
+    for(let a=0;a<3;a++)ring(house,white,0,3.5,0,5.21,.085).rotation.set(0,a*Math.PI/3,0);
+    ring(house,neon,0,3.48,0,5.2,.15)
+   }
+   inst(house)
+  }
+  for(const x of [-4,4]){
+   box(ground,white,x,3,20,.46,6,.46);
+   box(ground,neon,x,3,20.28,.24,6,.1)
+  }
+  board(ground,hot?'БАЗАЛЬТ':'АВРОРА',0,6.1,20,8.5,1.65,'#09162c',hot?'#ff996a':'#61ffda');
+  ring(ground,neon,0,.13,20,3.1,.12);
+  inst(ground);
+  return {scene,planet,walls,levels}
+ }
+ function grow(sites){
+  for(const id of [11,12]){
+   if(!worlds[id])continue;
+   const local=sites.filter(b=>b.body===id);
+   const tier=Math.min(4,Math.max(1,...local.map(b=>b.level))+Math.floor(local.reduce((n,b)=>n+b.people,0)/45));
+   for(const {house,lvl} of worlds[id].levels)house.visible=tier>=lvl
+  }
+ }
+
+
+ function make(id){if(id>=11)return outpost(id);
   const scene=new T.Scene(),mars=id===2,accent=mars?fire:ice,dark=mars?'#582f42':'#344065';
   sky(scene,id);
   const planet=globe(mars?1:0,mars?12:26);planet.position.set(mars?-37:28,34,-101);scene.add(planet);
@@ -144,5 +204,5 @@ export function settlements({box,orb,cyl,ring,glow,group,board,inst}){
   for(const jet of f.jets)jet.scale.z=2+Math.sin(t*95)*.48;
   cam.position.set(0,2.7,11);cam.lookAt(0,0,-3)
  }
- return {get:id=>worlds[id]??=make(id),voyage,animate}
+ return {grow,get:id=>worlds[id]??=make(id),voyage,animate}
 }

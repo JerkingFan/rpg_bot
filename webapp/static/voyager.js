@@ -1,5 +1,6 @@
+import {newNames,newFacts} from './frontier.js?v=33';
 import * as T from 'three';
-import {globe} from './colonies.js?v=32';
+import {globe} from './colonies.js?v=33';
 const $=id=>document.getElementById(id);
 const names=['Земля','Луна','Марс','Кольца Тефии','Ледяное ядро','Янтарный гигант','Маяк «Зенит»','Белая звезда'];
 const facts=[
@@ -12,8 +13,9 @@ const facts=[
  'Положение космического аппарата можно измерять по задержке радиосигнала.',
  'Звёзды светят благодаря термоядерным реакциям в их недрах.'
 ];
+names.push(...newNames);facts.push(...newFacts);
 const V=T.Vector3,cap=T.MathUtils.clamp;
-export function explorer(api,save){
+export function explorer(api,save,pioneer){
  const {cam,group,box,orb,cyl,ring,glow,inst}=api;
  const ui=$('voyager'),map=$('sectorMap'),shipPos=new V(),velocity=new V(),forward=new V(),right=new V(),aim=new V();
  let scene,craft,stars,rock,targets,selected=1,yaw=0,pitch=0,cruise=false,t=0,drag,held={},scans=[],motor;
@@ -88,6 +90,7 @@ export function explorer(api,save){
     const halo=new T.Sprite(new T.SpriteMaterial({map:flare(),transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
     halo.scale.setScalar(490);root.add(halo)
    }
+   if(i>=8)pioneer.create(scene,root,i,radius);
    return {root,body,radius,position:root.position}
   });
   rock=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({color:'#827e94',flatShading:true}),750);
@@ -139,7 +142,7 @@ export function explorer(api,save){
   map.hidden=!map.hidden;if(map.hidden)return;
   held={};drag=null;
   map.replaceChildren();
-  const head=document.createElement('div');head.textContent='УЧЕБНЫЙ СЕКТОР · '+scans.length+'/8 · расстояния условны';map.append(head);
+  const head=document.createElement('div');head.textContent='УЧЕБНЫЙ СЕКТОР · '+scans.length+'/13 · расстояния условны';map.append(head);
   const radar=document.createElement('canvas');radar.width=420;radar.height=282;radar.id='radar32';map.append(radar);
   radar.onclick=e=>{
    const r=radar.getBoundingClientRect();
@@ -147,7 +150,8 @@ export function explorer(api,save){
    targets.forEach((v,i)=>{if(Math.hypot(x-200-v.position.x*.24,y-174-v.position.z*.24)<16){choose(i);map.hidden=true}})
   };
   targets.forEach((v,i)=>{
-   const b=document.createElement('button');b.textContent=(scans.includes(i)?'✓ ':'')+names[i]+' · '+Math.ceil(distance(v))+' ед.'+(i<3?' · док':'');
+   const dock=i<3||(i>=11&&pioneer.developed(i));
+   const b=document.createElement('button');b.textContent=(scans.includes(i)?'✓ ':'')+names[i]+' · '+Math.ceil(distance(v))+' ед.'+(dock?' · док':'');
    b.onclick=()=>{choose(i);map.hidden=true};map.append(b)
   })
  }
@@ -155,6 +159,7 @@ export function explorer(api,save){
  $('pilot32').onclick=()=>{cruise=!cruise;held={};drag=null};
  $('recall32').onclick=()=>save('recall',0);
  $('scan32').onclick=()=>save('scan',selected);
+ $('action33').onclick=()=>{cruise=false;velocity.setScalar(0);pioneer.open(selected)};
  $('dock32').onclick=()=>save('dock',selected);
  for(const b of ui.querySelectorAll('[data-engine]')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);held[b.dataset.engine]=true;cruise=false};
@@ -172,7 +177,7 @@ export function explorer(api,save){
  };
  ui.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
  window.addEventListener('blur',()=>{held={};drag=null});
- function frame(dt,keys){
+ function frame(dt,keys){if($('mining33').open)return;
   t+=dt;
   for(const {model,label,to,rot} of fleet.values()){
    model.position.lerp(to,1-Math.exp(-dt*12));model.quaternion.slerp(rot,1-Math.exp(-dt*12));
@@ -186,9 +191,11 @@ export function explorer(api,save){
    const xy=p=>[cap(200+p.x*.24,6,414),cap(174+p.z*.24,6,276)];
    ctx.strokeStyle='#79f9d3';ctx.beginPath();ctx.moveTo(...xy(shipPos));ctx.lineTo(...xy(targets[selected].position));ctx.stroke();
    targets.forEach(({position:p,radius},i)=>{
-    const [x,y]=xy(p);ctx.fillStyle=['#65b6ff','#dedff7','#ee7649','#ffbe82','#71ffff','#e8a451','#d5d3fa','#fffbd3'][i];
+    const [x,y]=xy(p);ctx.fillStyle=['#65b6ff','#dedff7','#ee7649','#ffbe82','#71ffff','#e8a451','#d5d3fa','#fffbd3','#efca83','#88faff','#a786ff','#64ffba','#ff9562'][i];
     ctx.beginPath();ctx.arc(x,y,Math.max(4,radius*.18),0,Math.PI*2);ctx.fill();
-    ctx.font='bold 12px Arial';ctx.fillText(names[i],Math.min(x+10,413-ctx.measureText(names[i]).width),y>165&&y<251?y+16:y-8)
+    ctx.font='bold 12px Arial';
+    const dy=({3:-8,6:17,8:-9,12:-12})[i]??(y>165&&y<251?16:-8);
+    ctx.fillText(names[i],Math.min(x+10,413-ctx.measureText(names[i]).width),Math.max(14,y+dy))
    });
    for(const r of fleet.values()){ctx.fillStyle='#ff84be';ctx.fillRect(...xy(r.to),5,5)}
    ctx.fillStyle='#7bffb5';ctx.fillRect(...xy(shipPos),7,7)
@@ -237,7 +244,10 @@ export function explorer(api,save){
   cam.position.copy(shipPos).addScaledVector(forward,-11).addScaledVector(new V(0,1,0).applyQuaternion(craft.quaternion),2.65);
   cam.lookAt(shipPos.clone().addScaledVector(forward,7));
   const d=distance(dest);
-  $('scan32').hidden=d>58;$('dock32').hidden=selected>2||d>35;
+  $('scan32').hidden=d>58;$('dock32').hidden=!(selected<3||selected>=11&&pioneer.developed(selected))||d>35;
+  $('action33').hidden=selected<8||d>40;
+  $('action33').textContent=selected<11?'Добыча':'Колония';
+  pioneer.animate(dt,craft);
   $('pilot32').textContent=cruise?'Ручной режим':'Автопилот';
   $('pilot32').classList.toggle('burn',cruise);
   $('speed32').textContent=Math.ceil(d)+' ед.   /   '+velocity.length().toFixed(0)+' ед/с';
@@ -248,7 +258,7 @@ export function explorer(api,save){
   dot.textContent=ahead?'◇':aim.dot(right)>0?'›':'‹'
  }
  function scanned(i,ids){
-  scans=ids;$('fact32').hidden=false;$('fact32').textContent=names[i]+' · '+facts[i]+'  '+ids.length+'/8'
+  scans=ids;$('fact32').hidden=false;$('fact32').textContent=names[i]+' · '+facts[i]+'  '+ids.length+'/13'
  }
  return {start,frame,scanned,peers,telemetry:()=>[...shipPos.toArray(),yaw,pitch].map(v=>+v.toFixed(3))}
 }

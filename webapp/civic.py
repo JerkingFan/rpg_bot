@@ -118,6 +118,9 @@ def tick(w, note):
             gross = income*pct//100
             f["cash"] += gross
             b["earned"] += gross
+            listing=w.get("equities",{}).get(f["owner"])
+            if listing and listing["rate"]:
+                listing["revenue"]+=gross
             b["status"] = f"Выручка +{gross} ₭"
             ledger(f,t,name+" · "+b["status"])
         for code in f["team"]:
@@ -251,6 +254,7 @@ def act(w,uid,c,note):
             f["vacancy"] = dict(wage=n,role=c.role) if verb=="publish" else None
             f["applicants"] = []
         elif verb == "dissolve":
+            require(code not in w.get("equities",{}),"Публичную компанию закрыть нельзя")
             require(not (f["team"] or f["sites"] or f["loan"] or code in w["plots"].values()),
                     "Сначала закрой договоры, погаси кредит и продай здания")
             for person in w["accounts"].values():
@@ -276,6 +280,10 @@ def act(w,uid,c,note):
                 f["applicants"].remove(key)
             note(w,other,"Предложение работы · "+f["name"])
         elif verb in ("fund","dividend"):
+            if verb=="dividend" and code in w.get("equities",{}):
+                from webapp.shares import distribute
+                distribute(w,code,n,note)
+                return
             require(verb=="fund" or not f["loan"],"Сначала погаси кредит")
             src,dst = (p,f) if verb=="fund" else (f,p)
             debit(src,n)

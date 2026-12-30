@@ -1952,7 +1952,7 @@ else if(o.kind===0||o.kind===8){
    overviewCard('⬡','Производство',p.lines+' лин. · '+p.status,'tab:1','#ffc27e')+
    overviewCard('▦','Земля и здания',plots.length+' своих · '+a.plots.filter(l=>!l.owner).length+' свободных','tab:6','#73ddc0')+
    overviewCard('◎','Банк',p.deposit?'Вклад до '+dt(p.deposit.end):'Переводы и сбережения','tab:7','#ff94b1')+'</div>'+
-   '<div class="exPills">'+button('detail','Графика · '+['Экономная','Обычная','Высокая'][fidelity])+button('nav','Открыть карту ↗')+'</div>'+
+   '<div class="exPills">'+button('detail','Графика · '+['Экономная','Обычная','Высокая'][fidelity])+button('nav','Открыть карту ↗')+button('stock','Акции ↗')+'</div>'+
    (last?button('tab:4','<span>'+time(last[0])+'　'+last[1]+'</span>Журнал →','exRow'):'')
  }
 
@@ -2022,7 +2022,7 @@ else if(o.kind===0||o.kind===8){
   const scroll=sub('.exBody')?.scrollTop||0;
   panel.dataset.view=tab;
   if(tab===11&&msg==='Данные обновлены')msg='';
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.2</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.3</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+button('tab:11','Обзор',tab===11?'primary':'')+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
    '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment,overview][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
@@ -2070,6 +2070,7 @@ else if(o.kind===0||o.kind===8){
    fidelity=(fidelity+1)%3;try{localStorage.setItem('neoQuality',fidelity)}catch{}
    resize();render();return
   }
+  if(op==='stock'){panel.close();orbit.open(6);return}
   if(op==='nav'){if(mode==='city'&&!inside&&!riding){panel.close();if($("#chart").hidden)toggleMap()}else sub('#exMsg').textContent='Карта доступна на улице';return}
   if(op==='walk'){
    if(inside||mode!=='city'||riding||!secret||!$('#chart').hidden){sub('#exMsg').textContent='Вернись на улицу и закрой карту';return}
@@ -2128,7 +2129,7 @@ else if(o.kind===0||o.kind===8){
 
 const skyline=panorama({city,group,box,orb,inst,glow});
 const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
-import {expedition} from './orbit.js?v=32';
+import {expedition} from './orbit.js?v=33';
 const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
  hero:()=>hero,net:v=>reborn.economy(v),
  available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),

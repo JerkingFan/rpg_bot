@@ -1,0 +1,30 @@
+#cityUI #orbitMenu{width:min(920px,97vw);height:min(740px,96dvh)}
+#orbitMenu #orbTabs{display:flex;flex-wrap:wrap;gap:4px}
+#orbitMenu #orbTabs button{padding:7px 9px;min-height:30px;font-size:12px}
+#orbitMenu #orbTabs button[data-cmd="tab:6"]{order:-3}
+#orbitMenu #orbTabs button[data-cmd="tab:7"]{order:-2}
+#orbitMenu #orbTabs button[data-cmd="tab:5"]{order:0}
+#orbitMenu .stats33{display:grid;grid-template-columns:repeat(4,1fr);background:linear-gradient(112deg,#105264,#1d304b);border-radius:16px;padding:13px 15px;gap:6px}
+#orbitMenu .stats33 strong,#orbitMenu .fin33 small{position:static;display:block;font:800 17px/1.5 system-ui;color:#b1ffe6}
+#orbitMenu .fin33 small{font:650 12px system-ui;color:#abc6db}
+#orbitMenu .sub33{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+#orbitMenu .fin33 .tile{margin-bottom:9px}
+#orbitMenu .fin33 label{color:#c7e4ff;display:flex;gap:6px;align-items:center;font-size:12px}
+#orbitMenu .fin33 input{width:85px;user-select:text;font:750 15px system-ui}
+#orbitMenu .fin33 .curve33{width:100%;margin-top:8px;display:block}
+#orbitMenu .fin33 .zero33{margin:10px 0;padding:16px;background:#0d192c;border-radius:12px;color:#99b2ce}
+#orbitMenu button.sell33{background:#ff99ad;color:#27162d}
+#orbStatus button{margin-left:8px}
+#mining33{pointer-events:auto;color:#f1f6ff;background:radial-gradient(ellipse at 75% 0%,#284362,#0a1325 82%);border:1px solid #6f9bb788;padding:18px;border-radius:20px;width:min(470px,90vw);max-height:88dvh;overflow:auto;touch-action:pan-y;font:550 14px/1.4 system-ui;margin:auto;box-sizing:border-box}
+#mining33::backdrop{background:#0007188c}
+#mining33 b{display:block;height:auto;background:none;font:bold 24px system-ui}
+#mining33 .tag{font:850 11px system-ui;color:#8efadf;letter-spacing:1px}
+#mining33 p{margin:8px 0;color:#ccdef4}
+#mining33 #closeMining33{float:right}
+#cityUI #mining33 button.hot,#cityUI #voyager #action33{background:#ffa971;color:#1c1524}
+#result33{color:#ffe28d}
+#sectorMap{touch-action:pan-y}
+#cityUI #sectorMap button{min-height:30px;padding:7px 9px;touch-action:pan-y}
+@media(min-width:730px){#sectorMap #radar32{grid-row:span 7}}
+@media(max-height:500px){#cityUI #sectorMap button{font-size:11px;padding:4px 8px;min-height:24px}#sectorMap{max-height:74dvh;gap:3px;top:51px}#orbitMenu .stats33{padding:8px}#orbitMenu .sub33 button{font-size:11px;padding:5px 9px;min-height:30px}}
+@media(max-width:610px){#orbitMenu .stats33{grid-template-columns:repeat(2,1fr)}#orbitMenu #orbTabs button{flex-basis:21%;padding:5px;font-size:10px}#voyager .tools{flex-wrap:wrap;justify-content:end}}

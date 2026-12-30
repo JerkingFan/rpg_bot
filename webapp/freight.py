@@ -16,11 +16,13 @@ PORTS = [
     ("Селена · ледник", 1, -22, -22, [0], []),
     ("Арес · рудник", 2, 22, -22, [1], []),
 ]
-PLACES = ("city", "selene", "ares")
+PLACES = {0:"city",1:"selene",2:"ares",11:"aurora",12:"basalt"}
 # x, y, z, radius in game units. A compressed exploration map, not an ephemeris.
 BODIES = [(0,0,0,40), (75,20,-260,27), (-265,-34,-530,47),
           (355,42,-640,75), (540,-96,-144,26), (-430,118,155,53),
-          (-390,60,-155,12), (90,110,400,60)]
+          (-390,60,-155,12), (90,110,400,60),
+          (-105,16,-145,18),(273,-45,-220,23),(-180,62,260,21),
+          (-501,15,-441,49),(432,70,289,54)]
 
 
 def observation(index):
@@ -67,6 +69,8 @@ def nodes(w):
             result[node] = dict(id=node, name=site["sign"]+" №"+str(node-99),
                                 zone=0, x=x, z=z, owner=owner, firm=firm,
                                 sells=[kind+2], buys=INPUTS[kind], store=site["line"])
+    for i,name in ((11,"Аврора"),(12,"Базальт")):
+        result[i]=dict(id=i,name=name+" · док",zone=i,x=0,z=20,owner="",sells=[],buys=[],store={})
     return result
 
 
@@ -218,7 +222,10 @@ def act(w, uid, c, note):
         if c.verb == "recall":
             del p["departure"]
             return
-        need(c.target < (3 if c.verb=="dock" else len(BODIES)), "Нет такого объекта")
+        need(c.target<len(BODIES) and (c.verb!="dock" or c.target in PLACES), "Нет такого объекта")
+        if c.verb=="dock" and c.target>=11:
+            need(any(b["body"]==c.target for b in w.get("frontier",{}).get("sites",[])),
+                 "На планете ещё нет колонии")
         live = players.get(int(uid),{})
         need(live.get("place")=="flight" and live.get("craft")
              and time.monotonic()-live["seen"]<6, "Подожди синхронизации корабля")

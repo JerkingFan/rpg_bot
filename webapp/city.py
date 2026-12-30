@@ -305,7 +305,7 @@ def action(p, m, now):
         p.update(x=clipped(m.get("x"),-r,east), z=clipped(m.get("z"),-r,r),
                  board=m.get("board") is True and not p["team"] and not p.get("room"), y=clipped(m.get("y"),0,4), a=clipped(m.get("a"),-1e5,1e5),
                  color=color(m.get("color")), hat=color(m.get("hat")))
-        if not p["team"] and not p.get("room") and m.get("place") in ("city","arena","shop","lab","music","chance","flight","selene","ares"):
+        if not p["team"] and not p.get("room") and m.get("place") in ("city","arena","shop","lab","music","chance","flight","selene","ares","aurora","basalt"):
             p["place"] = m["place"]
     elif op == "chat" and now-p["chat"] >= .85:
         if p["uid"] in muted or chat_off:
