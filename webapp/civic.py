@@ -19,6 +19,9 @@ SITES = [
     ("Служба доставки", 920, 210, 4, 1, 225),
 ]
 ROLES = ["Инженер", "Менеджер", "Логист"]
+SERVICES = [("Кофе для смены", 9), ("Настройка станков", 18),
+            ("Калибровка оптики", 24), ("Облачные вычисления", 68),
+            ("Экспресс-логистика", 185)]
 
 
 def require(ok, message):
@@ -133,7 +136,21 @@ def act(w,uid,c,note):
     f = firms.get(p["firm"])
     owner = f and f["owner"] == code
     other = w["directory"].get(key)
-    if verb == "furnish":
+    if verb == "service":
+        company = firms.get(key)
+        i = c.item
+        site = company and company["sites"].get(str(i))
+        require(site and site["next"] and company["stock"][i] > 0, "Предприятие сейчас не принимает заказы")
+        require(p.get("boost",{}).get(str(i),0)<=t,"Услуга уже активна")
+        name,price = SERVICES[i]
+        debit(p,price)
+        company["stock"][i]-=1
+        company["cash"]+=price
+        site["earned"]+=price
+        p.setdefault("boost",{})[str(i)] = t+12
+        ledger(company,t,f"{name} · заказ +{price} ₭")
+        note(w,uid,f"{company['name']} · {name} −{price} ₭")
+    elif verb == "furnish":
         require(c.target < len(FURNITURE) and len(p["furniture"]) < 100,"Лимит 100 предметов")
         name,price,_,_ = FURNITURE[c.target]
         debit(p,price)
@@ -319,5 +336,9 @@ def view(w,p):
             for k,v in firms.items() if v.get("vacancy") and len(v["team"])<12}
     if f and f["owner"] != p["code"]:
         f = {k:v for k,v in f.items() if k != "applicants"}
+    shops = [[dict(code=int(k),name=v["name"],active=bool(v["sites"][str(i)]["next"]),
+                   ready=v["stock"][i]>0) for k,v in firms.items() if str(i) in v["sites"]]
+             for i in range(len(SITES))]
     return dict(company=f, roles=ROLES, catalog=FURNITURE, buildings=SITES, jobs=jobs,
+                shops=shops, services=SERVICES,
                 names={k:v["name"] for k,v in firms.items()},outgoing=outgoing)

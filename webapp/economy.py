@@ -164,7 +164,7 @@ def municipal(w):
         order(w, PORT, "buy", i, 1, BASE[i]*3//2)
 
 
-def produce(p):
+def produce(p, tick=0):
     plan = p["plan"]
     if not plan:
         p["status"] = "Пауза"
@@ -175,6 +175,8 @@ def produce(p):
             i = plan[p["cursor"]]
             p["cursor"] = (p["cursor"]+1) % len(plan)
             amount, recipe = RECIPES[i]
+            if tick and p.get("boost",{}).get(str(i),0) >= tick:
+                amount += 1
             if p["goods"][i]+amount > 500 or any(p["goods"][k] < v for k,v in recipe.items()):
                 continue
             for k,v in recipe.items():
@@ -215,7 +217,7 @@ def advance(w, target):
                 note(w, o["uid"], f"Срок заявки №{o['id']} истёк, резерв возвращён")
         for uid, p in w["accounts"].items():
             if uid not in PUBLIC:
-                produce(p)
+                produce(p,w["tick"])
         municipal(w)
         sell_surplus(w)
         civic.tick(w, note)
@@ -346,6 +348,9 @@ async def run(user=None, command=None):
 
 @router.post("/economy")
 async def terminal(command: Command, user: int = Depends(current_user_id)):
+    if command.op=="civic" and command.verb=="service":
+        from webapp.city import players
+        check(players.get(user,{}).get("room")=="site:"+str(command.item),"Войди в нужное здание")
     return await run(user, command)
 
 

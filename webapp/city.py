@@ -19,6 +19,74 @@ last_tick = 0.0
 last_party = 0.0
 muted = set()
 chat_off = False
+DOORS = [(46,27),(-46,27),(-46,7),(46,-13),(46,7)]
+
+
+def notice(p, s):
+    p["queue"].append(dict(type="notice", text=s))
+
+
+def leave_space(p):
+    room = p.get("room")
+    if not room:
+        return
+    p.update(room=None,place="city",x=p["street"][0],z=p["street"][1],y=0)
+    if room == "flat:"+str(p["id"]):
+        p.pop("layout",None)
+        for guest in players.values():
+            guest.get("invites",{}).pop(p["id"],None)
+            if guest.get("room")==room:
+                leave_space(guest)
+                notice(guest,"Хозяин завершил визит")
+
+
+def enter_space(p, room, layout=None):
+    p.update(room=room,place=room,street=(p["x"],p["z"]),x=10,y=0,z=12)
+    if layout:
+        p["layout"]=layout
+    p["queue"].append(dict(type="inside",room=room,layout=layout))
+
+
+def space_action(p, m, now):
+    if p["team"]:
+        return
+    op=m["type"]
+    room=p.get("room")
+    if op=="outside":
+        leave_space(p)
+        return
+    target=m.get("target")
+    if type(target) is not int:
+        return
+    if op=="site" and not room and p["place"]=="city" and 0<=target<len(DOORS):
+        x,z=DOORS[target]
+        if math.hypot(p["x"]-x,p["z"]-z)>5:
+            return notice(p,"Подойди к входу")
+        return enter_space(p,"site:"+str(target))
+    other=next((v for v in players.values() if v["id"]==target),None)
+    if not other or other is p:
+        return notice(p,"Игрок недоступен")
+    if op=="visit" and not room and p["place"]=="city":
+        until=p.get("invites",{}).pop(target,0)
+        if until<=now or other.get("room")!="flat:"+str(target):
+            return notice(p,"Приглашение истекло")
+        return enter_space(p,other["room"],other["layout"])
+    if op=="decline":
+        p.get("invites",{}).pop(target,None)
+    if room!="flat:"+str(p["id"]):
+        return
+    if op=="expel" and other.get("room")==room:
+        leave_space(other)
+        notice(other,"Визит завершён")
+    if op=="invite" and other["place"]=="city" and not other["team"]:
+        invitations=other.setdefault("invites",{})
+        if invitations.get(p["id"],0)>now:
+            return notice(p,"Приглашение уже отправлено")
+        if p.get("invite_after",0)>now:
+            return notice(p,"Подожди пару секунд")
+        p["invite_after"]=now+2
+        invitations[p["id"]]=now+120
+        notice(p,"Приглашение отправлено на 2 минуты")
 ANSWERS = [134, 28, 52*math.sqrt(3), 1368, 90, 4489*math.pi, 57, None, 9*math.sqrt(2), 208*math.pi]
 
 
@@ -183,14 +251,22 @@ def action(p, m, now):
     global last_party
     op = m.get("type")
     b = battle
+    if op in ("invite","visit","decline","outside","expel","site"):
+        return space_action(p,m,now)
+    if p.get("room") and op not in ("move","chat","wave"):
+        return
     if op == "move":
         if p["team"] and (not p["life"] or b["pause"]):
+            return
+        if p.get("room") != m.get("room"):
+            if p.get("room"):
+                p["queue"].append(dict(type="inside",room=p["room"],layout=p.get("layout")))
             return
         r = 19 if p["team"] else 82
         p.update(x=clipped(m.get("x"),-r,r), z=clipped(m.get("z"),-r,r),
                  y=clipped(m.get("y"),0,4), a=clipped(m.get("a"),-1e5,1e5),
                  color=color(m.get("color")), hat=color(m.get("hat")))
-        if not p["team"] and m.get("place") in ("city","arena","shop","lab","music","chance"):
+        if not p["team"] and not p.get("room") and m.get("place") in ("city","arena","shop","lab","music","chance"):
             p["place"] = m["place"]
     elif op == "chat" and now-p["chat"] >= .85:
         if p["uid"] in muted or chat_off:
@@ -199,8 +275,11 @@ def action(p, m, now):
         p["chat"] = now
         msg = dict(type="chat", id=p["id"], name=p["name"], text=text(m.get("text",""),180))
         if msg["text"]:
-            history.append(msg)
-            broadcast(msg)
+            if not p.get("room"):
+                history.append(msg)
+            for v in players.values():
+                if v.get("room")==p.get("room"):
+                    v["queue"].append(msg)
     elif op == "wave" and p["waving"] < now:
         p["waving"] = now+3.6
         for other in players.values():
@@ -259,6 +338,7 @@ def advance(now):
     global last_tick
     for uid, p in list(players.items()):
         if now-p["seen"] > 18:
+            leave_space(p)
             del players[uid]
     check()
     remaining = min(.5, max(0, now-last_tick))
@@ -279,6 +359,7 @@ async def city_enter(user_id: int = Depends(current_user_id)):
     if user_id not in players and len(players) >= 36:
         raise HTTPException(503, "Город заполнен. Попробуй позже.")
     if user_id in players:
+        leave_space(players[user_id])
         del players[user_id]
         check()
     i = next(serial)
@@ -313,9 +394,19 @@ async def city_sync(request: Request, user_id: int = Depends(current_user_id)):
     for m in payload:
         op = m.get("type")
         if op == "exit":
+            leave_space(p)
             del players[user_id]
             check()
             return []
+        if op == "apartment" and not p["team"] and p["place"]=="city" and not p.get("room"):
+            from webapp.economy import run, Command
+            account=(await run(user_id,Command()))["me"]
+            if players.get(user_id) is not p:
+                raise HTTPException(409,"Сеанс завершён")
+            from webapp.civic import FURNITURE
+            enter_space(p,"flat:"+str(p["id"]),dict(furniture=account["furniture"],
+                        theme=account["theme"],code=account["code"],catalog=FURNITURE))
+            continue
         if op == "moderate" and p["teacher"]:
             cmd = m.get("cmd")
             other = next((v for v in players.values() if v["id"] == m.get("id")),None)
@@ -337,5 +428,7 @@ async def city_sync(request: Request, user_id: int = Depends(current_user_id)):
     raid = dict(kind=battle["cfg"]["kind"],n=len(team())) if battle else None
     data = list(p["queue"])
     p["queue"].clear()
-    data.append(dict(type="world",roster=roster,raid=raid,b=battle if p["team"] else None))
+    invites=[v["id"] for v in players.values() if p.get("invites",{}).get(v["id"],0)>now]
+    data.append(dict(type="world",roster=roster,raid=raid,b=battle if p["team"] else None,
+                     room=p.get("room"),invites=invites))
     return data
