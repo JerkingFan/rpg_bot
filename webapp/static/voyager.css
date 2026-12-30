@@ -1,0 +1,21 @@
+#cityUI #voyager{position:absolute;inset:0;pointer-events:auto;touch-action:none;z-index:24;user-select:none;--ice:#87fce2}
+#voyager .ctrl{position:absolute;display:flex;align-items:center;gap:6px;max-width:96%;z-index:2}
+#voyager .top{top:12px;left:12px}
+#voyager .thrust{bottom:12px;left:12px}
+#voyager .tools{bottom:12px;right:12px}
+#cityUI #voyager button{padding:11px 14px;min-height:42px;font:750 13px system-ui;color:#e9ffff;border:1px solid #85eeee50;background:#0e1e35d9;border-radius:13px;touch-action:none}
+#cityUI #voyager button:is(:active,.burn,#dock32){background:var(--ice);color:#082238}
+#speed32,#fact32{padding:8px 13px;color:var(--ice);border-radius:11px;background:#071225cc;font:700 12px system-ui}
+#fact32{position:absolute;right:12px;top:11px;max-width:min(39%,450px);pointer-events:none;color:#edfaff;font-weight:550}
+#target32{color:#74ffe2;font:600 36px system-ui;filter:drop-shadow(0 1px 5px #000);transform:translate(-50%,-50%);pointer-events:none;position:absolute}
+#sectorMap{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;position:absolute;top:56px;left:12px;background:#0a1329f5;padding:12px;border:1px solid #32888d;border-radius:16px;max-width:93%;max-height:77vh;overflow:auto;z-index:4}
+#sectorMap div{grid-column:span 2;color:#85e6de;font:800 11px system-ui;letter-spacing:1px}
+#voyager:has(#sectorMap:not([hidden])) :is(.tools,.thrust){visibility:hidden}
+#sectorMap #radar32{width:100%;height:auto;grid-column:span 2;cursor:pointer;border-radius:12px}
+@media(min-width:730px){#sectorMap{grid-template-columns: minmax(230px,330px) repeat(2,1fr);width:min(90vw,820px)}#sectorMap div{grid-column:span 3}#sectorMap #radar32{grid-row:span 4;grid-column:1;align-self:center}}
+#orbitMenu #code32{display:block;width:100%;margin:12px 0;padding:12px;min-height:195px;white-space:pre;overflow:auto;border:1px solid #436469;border-radius:13px;user-select:text;touch-action:auto;resize:vertical;color:#b1f5de;background:#050e1d;font:13px/1.6 Consolas,monospace;tab-size:4;box-sizing:border-box}
+#orbitMenu #out32{color:#ffdc91;white-space:pre-wrap}
+#menuTopic{font:700 13px/1.3 system-ui;color:#96ffe5;overflow-wrap:anywhere;display:block;padding:7px 0}
+#orbitMenu #orbTabs button[data-cmd="tab:5"]{order:-1}
+@media(max-height:500px),(max-width:790px){#cityUI #voyager button{font-size:11px;padding:8px 10px;min-height:36px}#fact32{font-size:11px;max-width:36%}#speed32{font-size:10px}#sectorMap{gap:4px}#orbitMenu #code32{min-height:140px}}
+@media(max-width:580px){#fact32{top:64px;max-width:80%}#voyager .tools{bottom:60px}#voyager .top{flex-wrap:wrap}}

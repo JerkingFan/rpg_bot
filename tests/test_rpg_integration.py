@@ -301,6 +301,22 @@ class RpgLoopTests(unittest.IsolatedAsyncioTestCase):
                 seen_ids.update(row["id"] for row in data["rows"])
         self.assertEqual(len(seen_ids), 25)
 
+    async def test_changed_topic_never_resumes_previous_fight(self):
+        async with self.session_factory() as s:
+            user = await s.get(User, self.user_id)
+            first = (await start_boss(s,user))["fight"]
+            topic = Topic(title="Призма",is_active=True,order_index=2)
+            s.add(topic)
+            await s.flush()
+            user.current_topic_id=topic.id
+            for i in range(5):
+                s.add(Task(topic_id=topic.id,text=f"Призма {i}",answer="96",target_user_id=user.id))
+            await s.commit()
+            self.assertFalse((await answer_boss(s,user,first,"96"))["ok"])
+            second = (await start_boss(s,user))["fight"]
+            self.assertNotEqual(first.id,second.id)
+            self.assertEqual((await boss_current_task(s,second)).topic_id,topic.id)
+
     async def test_first_boss_win_gives_full_reward(self):
         async with self.session_factory() as s:
             user = await s.get(User, self.user_id)

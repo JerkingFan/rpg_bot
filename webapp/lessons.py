@@ -2,7 +2,7 @@
 import secrets
 
 from sqlalchemy import select, func, or_
-from database.models import Task, Topic
+from database.models import Task, Topic, DailyAssignment
 from services.answer_checker import check_answer
 
 
@@ -10,12 +10,17 @@ async def draw(session, user, seen):
     topic = await session.get(Topic, user.current_topic_id) if user.current_topic_id else None
     if topic is None:
         return {"topic": "Тренировка · тема не назначена"}
+    assigned = select(DailyAssignment.id).where(
+        DailyAssignment.user_id == user.id,
+        DailyAssignment.task_id == Task.id,
+        DailyAssignment.is_completed.is_(False),
+    ).exists()
     pool = select(Task.id, Task.text, Task.answer).where(
         Task.topic_id == topic.id,
         or_(Task.target_user_id.is_(None), Task.target_user_id == user.id),
         func.length(func.trim(Task.answer)) > 0,
         func.length(func.trim(Task.text)) > 0,
-    )
+    ).order_by(assigned.desc(), Task.target_user_id.isnot(None).desc())
     # Keep one shuffled cycle per pupil. Never send solutions or the answer key.
     ids = seen.setdefault(topic.id, [])
     row = (await session.execute(pool.where(Task.id.not_in(ids)).order_by(func.random()).limit(1))).first()

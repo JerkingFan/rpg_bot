@@ -1,4 +1,6 @@
-import {settlements} from './colonies.js?v=31';
+import {workshop} from './studio.js?v=32';
+import {explorer} from './voyager.js?v=32';
+import {settlements} from './colonies.js?v=32';
 const $=id=>document.getElementById(id);
 const titles=['Неоново','Селена','Арес'],planet=['Земля','Луна','Марс'],places=['city','selene','ares'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -23,7 +25,7 @@ export function expedition(api){
  for(let i of [-1,1])box(crate,gold,i*.38,0,0,.075,.94,.76);
  marker.visible=crate.visible=false;
  let data,F,zone=0,busy=false,tab=0,flight=null,waypoint=null,selected=null,nearCmd='',seconds=0,filter=-1,refreshAt=0;
- const helm=$('helm');
+ const helm=$('helm'),studio=workshop(api),explore=explorer(api,(verb,target)=>send(verb,{target}));
  function steer(e){
   if(!flight)return;
   const b=helm.getBoundingClientRect();
@@ -49,7 +51,7 @@ export function expedition(api){
  const here=s=>s.zone===zone&&dist(s)<4.8;
  const name=s=>esc(s.name);
  function land(id){
-  const score=flight?.points;zone=id;flight=null;helm.hidden=true;
+  $('voyager').hidden=true;const score=flight?.points;zone=id;flight=null;helm.hidden=true;
   document.body.classList.remove('launching');document.body.classList.toggle('spaceCity',!!id);
   $('skipLaunch').hidden=true;
   const world=scene();world.add(marker,crate);
@@ -63,7 +65,7 @@ export function expedition(api){
  $('skipLaunch').onclick=()=>{if(flight)land(flight.id)};
  function soaring(dt){
   if(!flight)return false;
-  flight.time+=dt;
+  if(flight.free){explore.frame(dt,flight.keys);return true}flight.time+=dt;
   if(flight.time>=10){land(flight.id);return true}
   const k=flight.keys;
   flight.x=Math.max(-5,Math.min(5,flight.x+dt*6*((k.KeyD||0)-(k.KeyA||0))));
@@ -88,7 +90,7 @@ export function expedition(api){
   if(!data)return;
   const p=data.me,j=F.job,firm=data.civic.company;
   $('orbTitle').textContent=titles[zone]+'   /   '+p.cash+' ₭';
-  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
+  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
   let h='';
   if(tab===0){
    if(j){
@@ -113,6 +115,7 @@ export function expedition(api){
    const dock=find(zone);
    h='<div class="banner"><span class="tag">КОСМОДРОМ · '+planet[zone]+'</span><p>'+(here(dock)?'Корабль готов. Перелёт бесплатный.':'До старта '+Math.ceil(dist(dock))+' м. Подойди к посадочному кольцу.')+'</p>'+
     (here(dock)?'':button('Маршрут к доку','go:'+zone,true))+'</div><div class="grid">';
+   h+='<div class="tile"><span class="tag">СВОБОДНЫЙ ПОЛЁТ　'+(p.atlas?.length||0)+'/8</span><p>Пилотируй корабль, исследуй объекты и выбирай посадку. Вымышленный сектор с условными расстояниями.</p>'+button(here(dock)?'Выйти в космос':'К стартовой площадке',here(dock)?'launch':'go:'+zone,true)+'</div>';
    titles.forEach((v,i)=>{
     const dest=F.job?find(F.job.dst):selected?find(selected.src):null;
     h+=tile('<div class="row"><div><span class="tag">'+planet[i]+'</span><br><b>'+v+'</b></div><div class="planet" style="--p:'+['#4daff8','#a6b0d1','#ee7955'][i]+'"></div></div><p>'+['Производство и компании','Добыча льда','Добыча руды'][i]+'</p>'+
@@ -142,7 +145,9 @@ export function expedition(api){
     }).join(''))+
     tile('<b>Пилоты · доставок</b>'+(F.ranking.map(([count,id,stars])=>'<p class="row">'+(id===p.code?'Ты':'№'+id)+' · ✦ '+stars+'<span class="tag">'+count+'</span></p>').join('')||'<p>Совершите первую доставку.</p>'))+'</div><br><div class="grid">'+F.log.map(l=>tile('<span class="tag">'+new Date(l.tick*data.period*1000).toLocaleTimeString('ru-RU')+' · '+F.goods[l.item]+'</span><p>'+esc(l.src)+' → '+esc(l.dst)+'</p>Продавцу '+l.price+' ₭ · пилоту '+l.fee+' ₭')).join('')+'</div>'
   }
+  if(tab===5)h=studio.view(data,F);
   content.innerHTML=h;
+  if(tab===5)studio.bind(data,F,api,r=>{accept(r);if(tab===5)render()});
   if(tab===3)$('observe').onsubmit=e=>{e.preventDefault();send('observe',{title:$('observe').querySelector('input').value,target:p.science||0})}
  }
  async function send(verb='',extra={}){
@@ -150,13 +155,22 @@ export function expedition(api){
   busy=true;status.textContent='Синхронизация…';
   try{
    const result=await api.net(verb?{op:'freight',verb,rev:data.me.rev,...extra}:{op:'manifest'});
+   if(verb==='launch'){
+    menu.close();release();flight={keys:{},free:true};document.body.classList.add('spaceCity','launching');
+    explore.start(zone,F.bodies,result.me.atlas)
+   }
+   if(verb==='dock'||verb==='recall')land(result.freight.planet);
+   if(verb==='scan')explore.scanned(extra.target,result.me.atlas);
    if(verb==='fly')launch(extra.target);
    accept(result);
    if(verb==='drop'||verb==='return'||verb==='load'){selected=null;waypoint=null}
    if(verb==='load'||verb==='drop'){menu.close();notify(verb==='load'?'Груз принят':'Доставка оплачена')}
    status.textContent=verb==='observe'?'Верно! +1 к рейтингу пилота':verb==='return'?'Товар и деньги возвращены':'';
    render()
-  }catch(e){status.textContent=e.message||'Нет связи. Обнови данные.'}
+  }catch(e){status.textContent=e.message||'Нет связи. Обнови данные.';
+   if(flight?.free){$('fact32').hidden=false;$('fact32').textContent=status.textContent;
+    try{const r=await api.net({op:'manifest'});if(!r.me.departure)land(r.freight.planet);accept(r)}catch{}}
+  }
   finally{busy=false}
  }
  function open(n=0){
@@ -172,7 +186,7 @@ export function expedition(api){
   if(op==='tab'){tab=i;render();content.scrollTop=0}
   if(op==='filter'){filter=i;render()}
   if(op==='go'){if(!F.job&&selected&&i!==selected.src&&i!==zone)selected=null;aim(find(i))}
-  if(op==='fly')send('fly',{target:i});
+  if(op==='launch')send('launch');if(op==='fly')send('fly',{target:i});
   if(op==='offer'){
    const o=F.offers[i];selected=o;
    if(here(find(o.src)))send('load',{lot:o.src,target:o.dst,order:o.item,price:o.price});
@@ -186,7 +200,7 @@ export function expedition(api){
   }
   if(op==='yes')send('line',{item:i})
  });
- window.addEventListener('keydown',e=>{if(flight)flight.keys[e.code]=1;if(menu.open||flight)e.stopImmediatePropagation()},true);
+ window.addEventListener('keydown',e=>{if(e.target.id==='code32'){if(e.code!=='Escape')e.stopPropagation();if(e.key==='Tab'||e.key==='Enter')e.target.onkeydown(e);return}if(flight)flight.keys[e.code]=1;if(menu.open||flight)e.stopImmediatePropagation()},true);
  action.onclick=()=>open(nearCmd==='port'?1:0);
  hud.onclick=()=>{selected=null;waypoint=null;if(F?.job)open()};
  function draw(dt){
@@ -204,12 +218,12 @@ export function expedition(api){
   }
  }
  function update(dt,az){
-  draw(dt);
+  draw(dt);studio.frame(api.available()&&!flight?scene():null,zone,performance.now()/1000,data,F);
   const show=api.available()&&!flight;
   $('orbitOpen').hidden=!show;
   if(!F||!show){hud.hidden=action.hidden=true;marker.visible=crate.visible=false;return}
   if(F.planet!==zone){land(F.planet);return}
-  if(!busy&&Date.now()>refreshAt&&((menu.open&&(tab===0||tab===4)&&!status.textContent)||(!menu.open&&F.job&&Date.now()>=F.job.until*data.period*1000))){
+  if(!busy&&Date.now()>refreshAt&&((menu.open&&(tab===0||tab===4)&&!status.textContent)||(!menu.open&&((F.job&&Date.now()>=F.job.until*data.period*1000)||((F.robot||data.me.robot?.on)&&Date.now()>=(data.tick+1)*data.period*1000))))){
    refreshAt=Date.now()+20000;send()
   }
   let to=target();
@@ -231,5 +245,8 @@ export function expedition(api){
   const a=Math.atan2(x-pos().x,pos().z-z)+az;
   hud.textContent=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(a*4/Math.PI)%8+8)%8]+'  '+target().name+' · '+Math.ceil(length)+' м'+(F.job?' · '+F.goods[F.job.item]:'')
  }
- return {update,accept,cargo,soaring,scene,district,destination:target,point,space:()=>zone!==0||!!flight,place:()=>flight?'flight':places[zone]}
+ return {update,accept,cargo,soaring,scene,district,destination:target,point,open,
+  telemetry:()=>flight?.free?explore.telemetry():undefined,
+  peers:(players,id)=>{if(flight?.free)explore.peers(players,id)},
+  space:()=>zone!==0||!!flight,place:()=>flight?'flight':places[zone]}
 }

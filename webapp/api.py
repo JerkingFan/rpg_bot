@@ -328,6 +328,7 @@ async def _me_payload(session: AsyncSession, user: User) -> dict:
         select(BossFight).where(
             BossFight.user_id == user.id,
             BossFight.status == "active",
+            BossFight.topic_id == user.current_topic_id,
         ).order_by(BossFight.id.desc()).limit(1)
     )).scalar_one_or_none()
 
@@ -861,6 +862,7 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                 select(BossFight).where(
                     BossFight.user_id == user.id,
                     BossFight.status == "active",
+                    BossFight.topic_id == user.current_topic_id,
                 ).order_by(BossFight.id.desc()).limit(1)
             )).scalar_one_or_none()
 

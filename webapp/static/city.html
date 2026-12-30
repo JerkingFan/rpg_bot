@@ -177,7 +177,7 @@ nav,.tools,#spin,.row{display:flex;align-items:center;gap:6px}nav{margin:3vh 0 1
 <nav><button>Пацан</button><button>Арена</button><button>Босс</button></nav>
 <div id="fields"><label id="nickname">Никнейм<input maxlength="16" value="Игрок" id="nick"></label><div id="opts"></div></div>
 <div class="tools"><select id="slot" title="Сборка персонажа, арены и босса" style="width:28%;font-size:.9em"><option>Сборка 1</option><option>Сборка 2</option><option>Сборка 3</option></select><button id="store">Сохранить</button><button id="load">Загрузить</button></div><div class="tools"><button id="random">⚄　Случайный вид</button><button id="reset">↺　Сбросить</button></div>
-<button id="joinTeam" hidden>Общий бой</button><button class="go" id="start" disabled>ЗАГРУЗКА…</button>
+<span id="menuTopic"></span><button id="joinTeam" hidden>Общий бой</button><button class="go" id="start" disabled>ЗАГРУЗКА…</button>
 <center>WASD · Ходьба　 Мышь · Обзор　 ЛКМ · Огонь　 Enter · Ответ</center></section>
 <div id="tag"></div><div id="spin"><button id="left">◀</button><button id="rotate">Ⅱ　ВРАЩЕНИЕ</button><button id="right">▶</button></div>
 <div id="hud" hidden><header class="glass"><label id="bossName" style="display:inline"></label> <span id="phase"></span><i><b id="hp"></b></i></header><strong id="score"></strong><footer class="glass"><span id="health"></span><div id="name"></div><i><b id="life"></b></i></footer><div id="fx"></div><div id="aim">+</div><div id="pop"></div>
@@ -192,8 +192,15 @@ body.hub aside,body.hub #spin,body.hub #tag,body.hub section,body.hub #hud,body.
 @media(max-aspect-ratio:4/5){#rooms{width:96%;right:2%;top:auto;bottom:1%;transform:none;max-height:50%}#trail{width:42vw}#brand{font-size:21px}#funds{top:10%}#rooms .goods{grid-template-columns:1fr 1fr}#funds{font-size:11px;gap:3px}#funds output{font-size:12px}}
 </style>
 <button id="returnCity">← В город</button>
-<link rel="stylesheet" href="./orbit.css?v=31">
+<link rel="stylesheet" href="./orbit.css?v=32">
+<link rel="stylesheet" href="./voyager.css?v=32">
 <div id="cityUI">
+<div id="voyager" hidden>
+ <div class="ctrl top"><button id="destination32"></button><span id="speed32"></span><button id="recall32">Домой</button></div>
+ <div id="sectorMap" hidden></div><div id="fact32"></div><div id="target32"></div>
+ <div class="ctrl thrust"><button data-engine="KeyW">▲ Тяга</button><button data-engine="KeyS">▼ Назад</button><button data-engine="ShiftLeft">×3</button><button data-engine="Space">Тормоз</button></div>
+ <div class="ctrl tools"><button id="scan32">Сканировать</button><button id="dock32">Посадка</button><button id="pilot32">Автопилот</button></div>
+</div>
 <button id="orbitOpen" hidden>✦ Орбита</button><button id="pilotHud" hidden></button><button id="pilotAction" hidden></button>
 <div id="helm" hidden><span>Веди корабль через кольца · WASD или пальцем</span></div>
 <button id="skipLaunch" hidden>Посадка ↓</button>
@@ -226,7 +233,7 @@ body:has(#flight:not([hidden])) :is(#call,#social,#mobilePad,#radar,#guide,#feed
 <dialog id="air"><header>Аэротакси <button id="airClose">Закрыть ×</button></header><small>Выбери район · бесплатные рейсы над городом</small><div id="flightList"></div></dialog>
 <div id="flight" hidden><span></span><button>Приземлиться ↓</button></div>
 
-<div id="brand"><small>НЕОНОВО 3.1 • ПОРТ</small>НЕОН<em>ОВО</em></div><div id="zoneLabel"></div>
+<div id="brand"><small>НЕОНОВО 3.2 • ПОРТ</small>НЕОН<em>ОВО</em></div><div id="zoneLabel"></div>
 <div id="funds"><button id="marketBtn" style="background:#c9ff73;color:#101933">₭ Город</button><button id="night" title="Сменить освещение">☾ Ночь</button><output id="cash"></output><button id="mapKey">Карта　M</button><button id="outfit">Персонаж</button></div>
 <canvas id="radar" width="360" height="360"></canvas>
 <div id="tips" class="slab"><kbd>WASD</kbd> бег　 <kbd>Shift</kbd> спринт　 <kbd>Пробел</kbd> прыжок　 <kbd>ЛКМ</kbd> обзор　 <kbd>E</kbd> войти</div>
@@ -345,4 +352,4 @@ body:has(#chart:not([hidden])) :is(#social,#spaceBar,#feed,#mobilePad){visibilit
 @media(max-aspect-ratio:4/5){#chart .mapColumns{grid-template-columns:1fr;grid-template-rows:47% 53%}#chart #bigmap{width:min(82vw,39vh);height:min(82vw,39vh)}}
 #social{width:max-content!important}#exchange #exMsg:empty{display:none}</style>
 
-<script type="module" src="./neon.js?v=31"></script></html>
+<script type="module" src="./neon.js?v=32"></script></html>

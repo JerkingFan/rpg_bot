@@ -295,6 +295,12 @@ def action(p, m, now):
                 p["queue"].append(dict(type="inside",room=p["room"],layout=p.get("layout")))
             return
         r = 19 if p["team"] else 82
+        craft = m.get("craft")
+        p["craft"] = None
+        if (m.get("place") == "flight" and not p["team"] and not p.get("room")
+                and isinstance(craft, list) and len(craft) == 5
+                and all(type(n) in (float, int) and -1e8 <= n <= 1e8 for n in craft)):
+            p["craft"] = craft
         east = r if p["team"] or not plots else max(r,plots[-1]["x"]+9)
         p.update(x=clipped(m.get("x"),-r,east), z=clipped(m.get("z"),-r,r),
                  board=m.get("board") is True and not p["team"] and not p.get("room"), y=clipped(m.get("y"),0,4), a=clipped(m.get("a"),-1e5,1e5),
@@ -405,6 +411,11 @@ async def lesson(request: Request, user_id: int = Depends(current_user_id)):
     data = await request.json()
     if not isinstance(data, dict):
         raise HTTPException(400)
+    if data.get("preview") is True:
+        async with async_session() as session:
+            user = await require_user(session, user_id)
+            card = await draw(session, user, {})
+        return {"topic": card["topic"], "empty": card.get("empty", False)}
     if "token" in data:
         card = p.get("solo_card") or {}
         if p["team"] or not card.get("token") or data["token"] != card["token"]:
@@ -511,6 +522,7 @@ async def city_sync(request: Request, user_id: int = Depends(current_user_id)):
             continue
         action(p,m,now)
     roster = [dict(**{k:v.get(k) for k in ("id","name","x","y","z","a","place","team","life","done","color","hat","board")},
+                   craft=v.get("craft") if v["place"]=="flight" else None,
                    cargo=v.get("cargo",0)>time.time(), wave=v["waving"]>now) for v in players.values()]
     raid = dict(kind=battle["cfg"]["kind"],n=len(team())) if battle else None
     data = list(p["queue"])

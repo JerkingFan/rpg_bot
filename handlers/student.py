@@ -443,6 +443,7 @@ async def cb_menu_boss(callback: CallbackQuery):
             select(BossFight).where(
                 BossFight.user_id == user.id,
                 BossFight.status == "active",
+                BossFight.topic_id == user.current_topic_id,
             ).order_by(BossFight.id.desc()).limit(1)
         )).scalar_one_or_none()
         topic_title = "—"
@@ -643,6 +644,7 @@ async def cmd_boss(message: Message):
             select(BossFight).where(
                 BossFight.user_id == user.id,
                 BossFight.status == "active",
+                BossFight.topic_id == user.current_topic_id,
             ).order_by(BossFight.id.desc()).limit(1)
         )).scalar_one_or_none()
         await session.commit()

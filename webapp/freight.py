@@ -17,6 +17,10 @@ PORTS = [
     ("Арес · рудник", 2, 22, -22, [1], []),
 ]
 PLACES = ("city", "selene", "ares")
+# x, y, z, radius in game units. A compressed exploration map, not an ephemeris.
+BODIES = [(0,0,0,40), (75,20,-260,27), (-265,-34,-530,47),
+          (355,42,-640,75), (540,-96,-144,26), (-430,118,155,53),
+          (-390,60,-155,12), (90,110,400,60)]
 
 
 def observation(index):
@@ -97,12 +101,44 @@ def refund(w, uid, places, note):
     note(w, uid, "Рейс закрыт · груз и деньги возвращены")
 
 
+def reserve(n,key,offer,src,dst,t):
+    src["store"]["stock"][offer["item"]] -= 1
+    balance(dst)["cash"] -= offer["price"]+offer["fee"]
+    n["jobs"][key] = dict(**offer, until=t+7, ready=time.time()+2)
+
+
+def settle(w,key,uid,stops,note):
+    n = network(w)
+    p = w["accounts"][uid]
+    job = n["jobs"][key]
+    src, dst = stops[job["src"]], stops[job["dst"]]
+    dst["store"]["stock"][job["item"]] += 1
+    balance(src)["cash"] += job["price"]
+    for node, value in [(src,job["price"]), (dst,-job["price"]-job["fee"])]:
+        if node["owner"]:
+            civic.ledger(node["firm"], w["tick"], f'{GOODS[job["item"]]} · {value:+} ₭')
+    p["cash"] += job["fee"]
+    if key != uid:
+        p["robot_runs"] = p.get("robot_runs",0)+1
+    p["shipments"] = p.get("shipments",0)+1
+    p["pilot_pay"] = p.get("pilot_pay",0)+job["fee"]
+    log = n.setdefault("log", [])
+    log.insert(0,dict(tick=w["tick"], src=src["name"], dst=dst["name"],
+                      item=job["item"], price=job["price"], fee=job["fee"]))
+    del log[24:]
+    n["delivered"] += 1
+    del n["jobs"][key]
+    note(w,uid,f'Доставка · +{job["fee"]} ₭')
+
+
 def tick(w, note):
     n = network(w)
     places = nodes(w)
     t = w["tick"]
     for uid, j in list(n["jobs"].items()):
-        if t >= j["until"]:
+        if "robot" in j and t >= j["arrive"]:
+            settle(w,uid,j["robot"],places,note)
+        elif t >= j["until"]:
             refund(w, uid, places, note)
     for i, (_, _, _, _, sells, buys) in enumerate(PORTS):
         p = n["ports"][i]
@@ -171,10 +207,37 @@ def act(w, uid, c, note):
             b["line"] = b.pop("hold", dict(stock=[0]*7, status="Нужна поставка"))
             b["line"]["next"] = w["tick"]+3
         civic.ledger(f,w["tick"],"Грузовая линия · "+("вкл" if b.get("line") else "выкл"))
+    elif c.verb == "launch":
+        zone = p.get("planet", 0)
+        nearby(uid,p,stops[zone])
+        p["departure"] = time.time()
+    elif c.verb in ("dock","scan","recall"):
+        from webapp.city import players
+        zone = p.get("planet",0)
+        need("departure" in p, "Сначала взлети с космодрома")
+        if c.verb == "recall":
+            del p["departure"]
+            return
+        need(c.target < (3 if c.verb=="dock" else len(BODIES)), "Нет такого объекта")
+        live = players.get(int(uid),{})
+        need(live.get("place")=="flight" and live.get("craft")
+             and time.monotonic()-live["seen"]<6, "Подожди синхронизации корабля")
+        start, end = BODIES[zone], BODIES[c.target]
+        limit = 46 if c.verb == "dock" else 70
+        need(math.dist(live["craft"][:3],end[:3]) <= end[3]+limit,
+             "Подлети ближе и дождись синхронизации")
+        distance = math.dist(start[:3],end[:3])-start[3]-end[3]-100
+        need(time.time()-p["departure"] >= distance/100, "Корабль ещё не прибыл")
+        if c.verb == "dock":
+            p["planet"] = c.target
+            del p["departure"]
+        elif c.target not in p.setdefault("atlas",[]):
+            p["atlas"].append(c.target)
     elif c.verb == "fly":
         zone = p.get("planet", 0)
         need(c.target < 3 and c.target != zone, "Выбери другую планету")
         nearby(uid,p,stops[zone])
+        p.pop("departure",None)
         p["planet"] = c.target
     elif c.verb == "load":
         need(not job and c.lot in stops and c.target in stops, "Рейс недоступен")
@@ -182,10 +245,7 @@ def act(w, uid, c, note):
         nearby(uid,p,src)
         offer = quote(reserved(n),src,dst,c.order)
         need(offer and offer["price"] == c.price, "Условия изменились · обнови рейсы")
-        src["store"]["stock"][c.order] -= 1
-        balance(dst)["cash"] -= offer["price"]+offer["fee"]
-        n["jobs"][uid] = dict(**offer, until=w["tick"]+7, ready=time.time()+2)
-        note(w, uid, "Загружено · "+GOODS[c.order])
+        reserve(n,uid,offer,src,dst,w["tick"])
     elif c.verb == "return":
         need(job, "Нет груза")
         refund(w, uid, stops, note)
@@ -193,28 +253,13 @@ def act(w, uid, c, note):
         need(job and time.time() >= job["ready"], "Нет груза или слишком рано")
         src, dst = stops[job["src"]], stops[job["dst"]]
         nearby(uid,p,dst)
-        dst["store"]["stock"][job["item"]] += 1
-        balance(src)["cash"] += job["price"]
-        for node, value in [(src,job["price"]), (dst,-job["price"]-job["fee"])]:
-            if node["owner"]:
-                civic.ledger(node["firm"], w["tick"], f'{GOODS[job["item"]]} · {value:+} ₭')
-        p["cash"] += job["fee"]
-        p["shipments"] = p.get("shipments",0)+1
-        p["pilot_pay"] = p.get("pilot_pay",0)+job["fee"]
-        log = n.setdefault("log", [])
-        log.insert(0,dict(tick=w["tick"], src=src["name"], dst=dst["name"],
-                          item=job["item"], price=job["price"], fee=job["fee"]))
-        del log[24:]
-        n["delivered"] += 1
-        del n["jobs"][uid]
-        note(w,uid,f'Доставка · +{job["fee"]} ₭')
+        settle(w,uid,uid,stops,note)
     else:
         need(False,"Неизвестная операция")
 
 
-def view(w, uid):
+def offers(w):
     n, stops = network(w), nodes(w)
-    p = w["accounts"][uid]
     offers, buyers, holds = [], defaultdict(list), reserved(n)
     for stop in stops.values():
         for item in stop["buys"]:
@@ -225,14 +270,20 @@ def view(w, uid):
                 offer = quote(holds,src,dst,item)
                 if offer:
                     offers.append(offer)
+    return offers
+
+
+def view(w, uid):
+    n, stops = network(w), nodes(w)
+    p = w["accounts"][uid]
     ranking = sorted(((a.get("shipments",0), a["code"], a.get("science",0))
                       for a in w["accounts"].values() if "code" in a and a.get("shipments")),
                      reverse=True)[:8]
-    return dict(job=n["jobs"].get(uid), delivered=n["delivered"], offers=offers,
+    return dict(job=n["jobs"].get(uid), delivered=n["delivered"], offers=offers(w), robot=n["jobs"].get("bot:"+uid),
                 ranking=ranking, log=n.get("log", []), active=len(n["jobs"]),
                 supply=[sum(s["store"]["stock"][i] for s in stops.values() if i in s["sells"])
                         for i in range(len(GOODS))],
                 observation=observation(p.get("science",0))[:3],
                 goods=GOODS, recipes=INPUTS, costs=COST,
                 stops=[{k:v for k,v in s.items() if k not in ("store","firm")} for s in stops.values()],
-                planet=p.get("planet",0))
+                bodies=BODIES, planet=p.get("planet",0))

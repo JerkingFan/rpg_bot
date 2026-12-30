@@ -831,6 +831,7 @@ async def _start_boss_locked(session: AsyncSession, user: User) -> dict:
         select(BossFight).where(
             BossFight.user_id == user.id,
             BossFight.status == "active",
+            BossFight.topic_id == user.current_topic_id,
         ).order_by(BossFight.id.desc()).limit(1)
     )).scalar_one_or_none()
     if active:
@@ -844,7 +845,7 @@ async def _start_boss_locked(session: AsyncSession, user: User) -> dict:
         select(Task)
         .where(
             Task.topic_id == topic.id,
-            Task.target_user_id.is_(None),
+            (Task.target_user_id.is_(None) | (Task.target_user_id == user.id)),
             Task.answer.isnot(None),
             Task.answer != "",
         )
@@ -906,6 +907,8 @@ async def _answer_boss_locked(
     fight: BossFight,
     student_answer: str,
 ) -> dict:
+    if fight.topic_id != user.current_topic_id:
+        return {"ok": False, "error": "Тема изменилась. Открой бой заново."}
     if fight.status != "active":
         return {"ok": False, "error": "Этот бой уже завершён."}
     ensure_daily_reset(user)

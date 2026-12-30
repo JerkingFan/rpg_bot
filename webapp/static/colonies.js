@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-function globe(kind,radius){
+export function globe(kind,radius){
  const map=document.createElement('canvas');map.width=768;map.height=384;
  const c=map.getContext('2d'), pixels=c.createImageData(768,384);
  const colors=[[0x11548a,0x3780ad,0x549584,0xb7b28a,0xe6f4ff],

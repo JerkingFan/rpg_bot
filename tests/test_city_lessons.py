@@ -50,6 +50,23 @@ class Lessons(unittest.IsolatedAsyncioTestCase):
             s.add(Task(topic_id=2, text="Заменено", answer="21"))
         self.assertEqual((await self.ask(1, nonce="next"))["text"], "Заменено")
 
+    async def test_teacher_assignment_has_priority_without_consuming_it(self):
+        from database.models import DailyAssignment
+        async with self.factory.begin() as s:
+            task = Task(topic_id=1,text="На сегодня",answer="17")
+            s.add(task)
+            await s.flush()
+            daily = DailyAssignment(user_id=1,task_id=task.id)
+            s.add(daily)
+        preview = await self.ask(1,preview=True)
+        self.assertEqual(preview,{"topic":"Дроби","empty":False})
+        card = await self.ask(1,nonce="a")
+        self.assertEqual(card["text"],"На сегодня")
+        self.assertTrue((await self.ask(1,token=card["token"],value="17"))["ok"])
+        self.assertEqual((await self.ask(1,nonce="b"))["text"],"Половина")
+        async with self.factory() as s:
+            self.assertFalse((await s.get(DailyAssignment,daily.id)).is_completed)
+
     async def test_team_personal_round(self):
         for p in city.players.values():
             city.enter(p, {})

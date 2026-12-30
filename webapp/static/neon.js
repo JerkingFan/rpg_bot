@@ -303,7 +303,7 @@ function quiz(){
   title.textContent='Подбираем задание…';hint.textContent='';button.textContent='Ответить ↵';
   let card;
   try{
-   card=secret?await reborn.lesson(coop?{round:currentQuiz,id:squadBattle.id}:{nonce}):{topic:'Свободная тренировка'}
+   card=await reborn.lesson(coop?{round:currentQuiz,id:squadBattle.id}:{nonce})
   }catch{
    if(q!==item)return;
    title.textContent='Не удалось получить задание. Бой остаётся на паузе.';
@@ -641,7 +641,10 @@ let savedPos=new V(0,0,28),savedAz=0;
 function release(){resetTouch();keys={};held=false;drag=holdMouse=null;if(document.pointerLockElement)document.exitPointerLock()}
 function home(){release();near=-1;mode='city';playing=false;wonAt=null;q=null;ui.classList.remove('indoor');rooms.hidden=chart.hidden=true;document.body.classList.add('hub');main.classList.remove('menu');canvas.style.transform='';$('#end').hidden=$('#hud').hidden=true;$('#clip').pause();city.add(hero);hero.visible=true;weapon.visible=false;pos=hero.position;pos.copy(savedPos);pos.y=0;vy=0;az=savedAz;hero.rotation.y=az+pi;enterScene(city);keep();trail()}
 function leave(){savedPos.copy(pos);savedAz=az;release();chart.hidden=true;$('#toast').hidden=true}
-function lobby(custom=false){if(riding)cityEvent(5);leave();mode='arena';scene.add(hero);weapon.visible=true;document.body.classList.remove('hub');main.classList.add('menu');$('#spin').hidden=$('section').hidden=$('#tag').hidden=false;legs.forEach(l=>l.rotation.x=0);selectTab(custom?0:2);enterScene(scene);playClip()}
+function lobby(custom=false){
+ const label=$('#menuTopic');label.textContent='Загружаем тему…';
+ reborn.lesson({preview:true}).then(c=>{label.textContent='Тема · '+c.topic+(c.empty?' · нет задач с ответами':'')}).catch(()=>{label.textContent='Тема будет проверена перед вопросом'});
+ if(riding)cityEvent(5);leave();mode='arena';scene.add(hero);weapon.visible=true;document.body.classList.remove('hub');main.classList.add('menu');$('#spin').hidden=$('section').hidden=$('#tag').hidden=false;legs.forEach(l=>l.rotation.x=0);selectTab(custom?0:2);enterScene(scene);playClip()}
 function backTown(){cleanupTeam();$('#again').onclick=start;wear(record.equip);main.querySelectorAll('u').forEach(el=>el.remove());if(mode!=='arena')return;for(let a of [...items,...bits])a.o.removeFromParent();items.length=bits.length=0;$('#hud').classList.remove('paused');$('article').hidden=true;$('#pop').textContent='';legs.forEach(l=>l.rotation.x=0);home()}
 $('#returnCity').onclick=backTown;$('#outfit').onclick=()=>lobby(true);
 function visit(i){if(mode!=="city"||!chart.hidden)return;if(inside){if(near===99)openDesk();return}
@@ -894,8 +897,9 @@ if(n.op==='left'||n.op==='right'){b.turn+=n.op==='left'?1:-1;b.d=(b.turn%4+4)%4}
 if(n.op==='step'){let x=b.x+[1,0,-1,0][b.d],y=b.y+[0,-1,0,1][b.d];if(!cells[y]?.[x]||cells[y][x]==='#'){stepping=running=false;return status('Строка '+n.line+' — путь перекрыт. Измени программу.')}b.x=x;b.y=y}
 status('Строка '+n.line+'　 •　 Батареи '+b.collected+'/'+batteries.length);pace=.44/speed}
 function factory(){indoor('lab');taskId=missions.findIndex((m,i)=>!record.won.includes(i));if(taskId<0)taskId=0;showLab()}
+rooms.addEventListener('click',e=>{if(e.target.closest('#pythonLab')){exitRoom();orbit.open(5)}});
 function showLab(){let [title,grid,info,starter,money]=missions[taskId];
-rooms.innerHTML='<button class="terminalLink">Производство ↗</button> <small id="labCash">ЗАВОД　 /　 ◆ '+record.money+'</small><h3>'+title+'</h3><div class="line"><select id="mission">'+missions.map((m,i)=>'<option value="'+i+'">'+(record.won.includes(i)?'✓ ':'')+(i+1)+' · '+m[0]+'</option>').join('')+'</select><button id="nextTask">Дальше →</button></div><p>'+info+'　'+(record.won.includes(taskId)?'✓ Решено':'+'+money+' ◆')+'</p><textarea id="code" spellcheck="false" aria-label="Программа робота" maxlength="4000"></textarea><div class="line"><button id="execute" class="action">▶ Пуск</button><button id="single">Шаг</button><button id="restart">Сброс</button><button id="fast">×'+speed+'</button></div><div id="robotLog" class="note"></div><details><summary>Команды робота · справка</summary><p>step(3) — три шага вперёд. left() и right() — повороты на 90°. take() — взять батарею. После repeat 4: и if battery: команды блока пишутся с новой строки с отступом в два пробела. Вложенные блоки поддерживаются. Кнопка «Шаг» выполняет одно действие. Ctrl + Enter запускает программу заново.</p><button id="original">Вернуть исходный код</button></details><div class="line"><button id="exitRoom">← В город</button></div>';
+rooms.innerHTML='<button id="pythonLab">Python · дрон ↗</button> <button class="terminalLink">Производство ↗</button> <small id="labCash">ЗАВОД　 /　 ◆ '+record.money+'</small><h3>'+title+'</h3><div class="line"><select id="mission">'+missions.map((m,i)=>'<option value="'+i+'">'+(record.won.includes(i)?'✓ ':'')+(i+1)+' · '+m[0]+'</option>').join('')+'</select><button id="nextTask">Дальше →</button></div><p>'+info+'　'+(record.won.includes(taskId)?'✓ Решено':'+'+money+' ◆')+'</p><textarea id="code" spellcheck="false" aria-label="Программа робота" maxlength="4000"></textarea><div class="line"><button id="execute" class="action">▶ Пуск</button><button id="single">Шаг</button><button id="restart">Сброс</button><button id="fast">×'+speed+'</button></div><div id="robotLog" class="note"></div><details><summary>Команды робота · справка</summary><p>step(3) — три шага вперёд. left() и right() — повороты на 90°. take() — взять батарею. После repeat 4: и if battery: команды блока пишутся с новой строки с отступом в два пробела. Вложенные блоки поддерживаются. Кнопка «Шаг» выполняет одно действие. Ctrl + Enter запускает программу заново.</p><button id="original">Вернуть исходный код</button></details><div class="line"><button id="exitRoom">← В город</button></div>';
 $('#mission').value=taskId;$('#mission').onchange=e=>{taskId=+e.target.value;showLab()};$('#nextTask').disabled=taskId===4;$('#nextTask').onclick=()=>{taskId++;showLab()};let editor=$('#code');editor.value=record.drafts[taskId]??starter;editor.oninput=()=>{record.drafts[taskId]=editor.value;keep();if(running||stepping)resetBot()};editor.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();editor.setRangeText('  ',editor.selectionStart,editor.selectionEnd,'end');editor.oninput()}if(e.ctrlKey&&e.key==='Enter')$('#execute').click()};
 $('#original').onclick=()=>{editor.value=starter;editor.oninput();resetBot()};$('#execute').onclick=()=>{resetBot();try{program=compile(editor.value);running=true}catch(e){status(e.message)}};$('#single').onclick=()=>{try{if(!stepping&&!running){resetBot();program=compile(editor.value)}running=false;stepping=true;tickBot();if(stepping&&!program.length)tickBot()}catch(e){status(e.message)}};$('#restart').onclick=resetBot;$('#fast').onclick=e=>{speed=speed===1?2:1;e.target.textContent='×'+speed};$('#exitRoom').onclick=exitRoom;setupBoard()}
 function roomFrame(dt){
@@ -1244,7 +1248,7 @@ if(m.type==='laser'&&coop&&m.who!==myId){let p=remotes.get(m.who);if(!p)return;l
 if(m.type!=='world')return;
 offers=m.invites||[];
  if(inside&&inside.key!==m.room)backStreet();
- roster=m.roster;raid=m.raid;avatars();$('#online').textContent='● '+roster.length+' в сети';$('#roster').textContent=roster.map(p=>p.name+(p.team?' ⚔':'')).join(' • ');
+ roster=m.roster;raid=m.raid;orbit.peers(roster,myId);avatars();$('#online').textContent='● '+roster.length+' в сети';$('#roster').textContent=roster.map(p=>p.name+(p.team?' ⚔':'')).join(' • ');
 $('#teamBtn').textContent=raid?'В бой · '+raid.n:'Отряд';$('#joinTeam').textContent=raid?'Войти в бой • '+names[raid.kind]+' ('+raid.n+')':'Создать общий бой';
 let b=m.b;if(!coop||!b)return;squadBattle=b;let me=roster.find(p=>p.id===myId);if(!me)return;
 if(me.life<life){shake=.25;immune=t+.76;tone(120,25,.32,.16,'triangle')}life=me.life;hp=b.hp;maxHP=b.max;t=b.time;
@@ -1255,7 +1259,7 @@ let waiting=b.pause&&!q;$('#waiting').hidden=!waiting;if(waiting){release();$('#
 if(!life&&!b.pause)msg('Наблюдение • отряд продолжает бой',1)}
 if(multiplayer){
 login.hidden=false;$('#joinTeam').hidden=false;connect();
-setInterval(()=>{if(!secret||netQueue.length>8)return;emit({type:'move',room:inside?.key||null,place:transit.flying()?'flight':mode==='city'?orbit.place():mode,x:+pos.x.toFixed(2),y:+pos.y.toFixed(2),z:+pos.z.toFixed(2),board:transit.active(),a:+hero.rotation.y.toFixed(3),color:P.hood,hat:P.cap})},120)}
+setInterval(()=>{if(!secret||netQueue.length>8)return;emit({type:'move',craft:orbit.telemetry(),room:inside?.key||null,place:transit.flying()?'flight':mode==='city'?orbit.place():mode,x:+pos.x.toFixed(2),y:+pos.y.toFixed(2),z:+pos.z.toFixed(2),board:transit.active(),a:+hero.rotation.y.toFixed(3),color:P.hood,hat:P.cap})},120)}
 document.addEventListener('keydown',e=>{if(visitors.open){e.stopImmediatePropagation();return}if(!login.hidden){e.stopImmediatePropagation();return}
 if(!channel.hidden){if(e.code==='Escape')toggleChat(false);e.stopImmediatePropagation();return}
 if(multiplayer&&secret&&!q&&(mode==='city'||coop)&&e.code==='KeyT'&&!e.repeat){e.preventDefault();toggleChat(true);e.stopImmediatePropagation()}},true);
@@ -2018,7 +2022,7 @@ else if(o.kind===0||o.kind===8){
   const scroll=sub('.exBody')?.scrollTop||0;
   panel.dataset.view=tab;
   if(tab===11&&msg==='Данные обновлены')msg='';
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.1</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.2</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+button('tab:11','Обзор',tab===11?'primary':'')+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
    '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment,overview][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
@@ -2124,7 +2128,7 @@ else if(o.kind===0||o.kind===8){
 
 const skyline=panorama({city,group,box,orb,inst,glow});
 const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
-import {expedition} from './orbit.js?v=31';
+import {expedition} from './orbit.js?v=32';
 const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
  hero:()=>hero,net:v=>reborn.economy(v),
  available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),
