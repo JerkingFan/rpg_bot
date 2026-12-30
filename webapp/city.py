@@ -297,9 +297,9 @@ def action(p, m, now):
         r = 19 if p["team"] else 82
         east = r if p["team"] or not plots else max(r,plots[-1]["x"]+9)
         p.update(x=clipped(m.get("x"),-r,east), z=clipped(m.get("z"),-r,r),
-                 y=clipped(m.get("y"),0,4), a=clipped(m.get("a"),-1e5,1e5),
+                 board=m.get("board") is True and not p["team"] and not p.get("room"), y=clipped(m.get("y"),0,4), a=clipped(m.get("a"),-1e5,1e5),
                  color=color(m.get("color")), hat=color(m.get("hat")))
-        if not p["team"] and not p.get("room") and m.get("place") in ("city","arena","shop","lab","music","chance"):
+        if not p["team"] and not p.get("room") and m.get("place") in ("city","arena","shop","lab","music","chance","flight"):
             p["place"] = m["place"]
     elif op == "chat" and now-p["chat"] >= .85:
         if p["uid"] in muted or chat_off:
@@ -347,14 +347,28 @@ def action(p, m, now):
                 friend["queue"].append(dict(type="laser",who=p["id"],at=at,d=damage))
             check()
         if op == "answer" and b["pause"] and not p["done"] and m.get("round")==b["round"]:
-            expected = ANSWERS[(b["round"]-1)%len(ANSWERS)]
-            val = m.get("numeric")
-            if expected is None:
-                ok = text(m.get("v",""),96).lower().replace("ё","е") in (
-                    "равносторонний треугольник","правильный треугольник","равносторонний",
-                    "треугольник равносторонний","треугольник правильный")
+            card = p.get("team_card", {})
+            if "secret" in p and card.get("key") != (b["id"], b["round"]):
+                return
+            if card.get("empty"):
+                p["done"] = True
+                p["queue"].append(dict(type="answered", skip=True))
+                check()
+                return
+            if card.get("token"):
+                from webapp.lessons import grade
+                if m.get("token") != card["token"]:
+                    return
+                ok = grade(card, m.get("v"))
             else:
-                ok = type(val) in (float,int) and -1e8<val<1e8 and abs(val-expected)<=.005
+                expected = ANSWERS[(b["round"]-1)%len(ANSWERS)]
+                val = m.get("numeric")
+                if expected is None:
+                    ok = text(m.get("v",""),96).lower().replace("ё","е") in (
+                        "равносторонний треугольник","правильный треугольник","равносторонний",
+                        "треугольник равносторонний","треугольник правильный")
+                else:
+                    ok = type(val) in (float,int) and -1e8<val<1e8 and abs(val-expected)<=.005
             key = "good" if ok else "bad"
             buff = p[key]%4 + (0 if ok else 4)
             p[key] += 1
@@ -379,6 +393,46 @@ def advance(now):
     while remaining > 0 and battle:
         tick(min(remaining, .05))
         remaining -= .05
+
+
+@router.post("/lesson")
+async def lesson(request: Request, user_id: int = Depends(current_user_id)):
+    from webapp.lessons import draw, grade
+
+    p = players.get(user_id)
+    if not p or request.headers.get("x-player") != p["secret"]:
+        raise HTTPException(409, "Открой город заново")
+    data = await request.json()
+    if not isinstance(data, dict):
+        raise HTTPException(400)
+    if "token" in data:
+        card = p.get("solo_card") or {}
+        if p["team"] or not card.get("token") or data["token"] != card["token"]:
+            raise HTTPException(409, "Задание изменилось")
+        if "result" not in card:
+            card["result"] = grade(card, data.get("value"))
+        return {"ok": card["result"]}
+    team_round = p["team"]
+    match = battle if team_round else None
+    if team_round and (not match or not match["pause"] or p["done"]
+                       or data.get("round") != match["round"] or data.get("id") != match["id"]):
+        raise HTTPException(409, "Раунд завершён")
+    slot = "team_card" if team_round else "solo_card"
+    key = (match["id"], match["round"]) if match else str(data.get("nonce", ""))[:64]
+    if p.get(slot, {}).get("key") != key:
+        async with async_session() as session:
+            user = await require_user(session, user_id)
+            card = await draw(session, user, p.setdefault("seen_tasks", {}))
+        if players.get(user_id) is not p or p["team"] != team_round or (
+            match and (battle is not match or match["round"] != key[1] or not match["pause"])
+        ):
+            raise HTTPException(409)
+        if p.get(slot, {}).get("key") != key:
+            p[slot] = dict(card, key=key)
+    return {k: v for k, v in p[slot].items() if k in ("topic", "text", "token", "empty")}
+
+
+
 
 
 @router.post("/enter")
@@ -456,7 +510,7 @@ async def city_sync(request: Request, user_id: int = Depends(current_user_id)):
                     muted.discard(other["uid"])
             continue
         action(p,m,now)
-    roster = [dict(**{k:v.get(k) for k in ("id","name","x","y","z","a","place","team","life","done","color","hat")},
+    roster = [dict(**{k:v.get(k) for k in ("id","name","x","y","z","a","place","team","life","done","color","hat","board")},
                    wave=v["waving"]>now) for v in players.values()]
     raid = dict(kind=battle["cfg"]["kind"],n=len(team())) if battle else None
     data = list(p["queue"])

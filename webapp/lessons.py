@@ -1,0 +1,34 @@
+"""Practice only. Daily assignments, grades and XP stay under bot control."""
+import secrets
+
+from sqlalchemy import select, func, or_
+from database.models import Task, Topic
+from services.answer_checker import check_answer
+
+
+async def draw(session, user, seen):
+    topic = await session.get(Topic, user.current_topic_id) if user.current_topic_id else None
+    if topic is None:
+        return {"topic": "Тренировка · тема не назначена"}
+    pool = select(Task.id, Task.text, Task.answer).where(
+        Task.topic_id == topic.id,
+        or_(Task.target_user_id.is_(None), Task.target_user_id == user.id),
+        func.length(func.trim(Task.answer)) > 0,
+        func.length(func.trim(Task.text)) > 0,
+    )
+    # Keep one shuffled cycle per pupil. Never send solutions or the answer key.
+    ids = seen.setdefault(topic.id, [])
+    row = (await session.execute(pool.where(Task.id.not_in(ids)).order_by(func.random()).limit(1))).first()
+    if row is None:
+        ids.clear()
+        row = (await session.execute(pool.order_by(func.random()).limit(1))).first()
+    if row is None:
+        return {"topic": topic.title, "empty": True}
+    ids.append(row.id)
+    return dict(topic=topic.title, text=row.text, expected=row.answer, token=secrets.token_urlsafe(16))
+
+
+def grade(card, value):
+    if not isinstance(value, str) or not value.strip() or len(value) > 256:
+        return False
+    return check_answer(value.strip(), card["expected"])[0]

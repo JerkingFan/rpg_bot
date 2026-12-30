@@ -706,7 +706,7 @@
     cityFrame = document.createElement("iframe");
     cityFrame.title = "Неоново";
     cityFrame.allow = "fullscreen; autoplay";
-    cityFrame.src = "/city.html?v=10";
+    cityFrame.src = "/city.html?v=30";
     host.append(cityFrame);
     document.getElementById("app").inert = true;
     document.body.append(host);
@@ -717,6 +717,10 @@
     tg?.BackButton?.show();
   }
   window.rebornCity = {
+    lesson(data) {
+      return api("/api/city/lesson",{method:"POST",headers:{"X-Player":citySession,
+        "Content-Type":"application/json"},body:JSON.stringify(data),signal:AbortSignal.timeout(12000)});
+    },
     economy(command) {
       return api("/api/city/economy",{method:"POST",body:JSON.stringify(command),
         headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(20000)});
