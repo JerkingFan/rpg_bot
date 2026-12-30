@@ -1,8 +1,9 @@
-import {capital} from './capital.js?v=33';
-import {frontier} from './frontier.js?v=33';
-import {workshop} from './studio.js?v=33';
-import {explorer} from './voyager.js?v=33';
-import {settlements} from './colonies.js?v=33';
+import {command} from './armada.js?v=34';
+import {capital} from './capital.js?v=34';
+import {frontier} from './frontier.js?v=34';
+import {workshop} from './studio.js?v=34';
+import {explorer} from './voyager.js?v=34';
+import {settlements} from './colonies.js?v=34';
 const $=id=>document.getElementById(id);
 const titles=['Неоново','Селена','Арес'],planet=['Земля','Луна','Марс'],places=['city','selene','ares'];
 titles[11]='Аврора';titles[12]='Базальт';planet[11]=planet[12]='Колония';places[11]='aurora';places[12]='basalt';
@@ -28,7 +29,7 @@ export function expedition(api){
  for(let i of [-1,1])box(crate,gold,i*.38,0,0,.075,.94,.76);
  marker.visible=crate.visible=false;
  let data,F,zone=0,busy=false,tab=0,flight=null,waypoint=null,selected=null,nearCmd='',seconds=0,filter=-1,refreshAt=0;
- const exchange=capital(),pioneer=frontier(api,post);
+ const fleet34=command(),exchange=capital(),pioneer=frontier(api,post);
  const helm=$('helm'),studio=workshop(api),explore=explorer(api,(verb,target)=>send(verb,{target}),pioneer);
  function steer(e){
   if(!flight)return;
@@ -94,7 +95,7 @@ export function expedition(api){
   if(!data)return;
   const p=data.me,j=F.job,firm=data.civic.company;
   $('orbTitle').textContent=titles[zone]+'   /   '+p.cash+' ₭';
-  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python','Акции','Колонии'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
+  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python','Акции','Колонии','Флот'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
   let h='';
   if(tab===0){
    if(j){
@@ -152,7 +153,9 @@ export function expedition(api){
   if(tab===5)h=studio.view(data,F);
   if(tab===6)h=exchange.view(data);
   if(tab===7)h=pioneer.view(zone);
+  if(tab===8)h=fleet34.show(data);
   content.innerHTML=h;
+  if(tab===8)fleet34.bind(data,render,post);
   if(tab===6)exchange.bind(data,render,(...args)=>post(...args).catch(e=>status.textContent=e.message));
   if(tab===5)studio.bind(data,F,api,r=>{accept(r);if(tab===5)render()});
   if(tab===3)$('observe').onsubmit=e=>{e.preventDefault();send('observe',{title:$('observe').querySelector('input').value,target:p.science||0})}
@@ -236,6 +239,7 @@ export function expedition(api){
   draw(dt);studio.frame(api.available()&&!flight?scene():null,zone,performance.now()/1000,data,F);
   const show=api.available()&&!flight;
   $('orbitOpen').hidden=!show;
+  if(flight?.free&&!busy&&data&&Date.now()>refreshAt&&Date.now()>=(data.tick+1)*300000){refreshAt=Date.now()+20000;send()}
   if(!F||!show){hud.hidden=action.hidden=true;marker.visible=crate.visible=false;return}
   if(F.planet!==zone){land(F.planet);return}
   if(!busy&&Date.now()>refreshAt&&((menu.open&&(tab===0||tab===4)&&!status.textContent)||(!menu.open&&((F.job&&Date.now()>=F.job.until*data.period*1000)||((F.robot||data.me.robot?.on)&&Date.now()>=(data.tick+1)*data.period*1000))))){

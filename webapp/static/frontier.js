@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {globe} from './colonies.js?v=33';
+import {globe} from './colonies.js?v=34';
 const $=id=>document.getElementById(id);
 export const newNames=['Веста','Ирис','Криос','Аврора','Базальт'];
 export const newFacts=['Богатая титаном жила. У астероидов слабое притяжение.','Здесь добывают кварц. Спектр отражённого света помогает оценить состав пород.','Источник энергии и минералов. Лёд в вакууме может переходить прямо в пар.','Мир океанов. В атмосфере заряженные частицы вызывают полярные сияния.','Вулканический мир. Базальт образуется при остывании лавы.'];
@@ -67,7 +67,53 @@ export function frontier(api,post){
   }
   sync()
  }
- function animate(dt,craft){
+ const convoy=[],beams=[];
+ let clock=0;
+ function animate(dt,craft,targets){
+  clock+=dt;
+  const list=data?.armada?.units||[];
+  const now=Date.now()/300000;
+  convoy.forEach(x=>x.visible=false);
+  for(let j=0;j<Math.min(32,list.length);j++){
+   const [c,at,to,start,eta,ships,guard,damage]=list[j];
+   let hull=convoy[j];
+   if(!hull){
+    hull=convoy[j]=group(scene);
+    box(hull,alloy,0,0,0,2,1.3,7);
+    box(hull,ink,0,.8,1,1.5,.7,2.4);
+    for(const side of [-1,1]){
+     box(hull,ink,side*2,0,-1,3,.4,2.7);
+     cyl(hull,alloy,side*2.7,0,-1,.58,4,.58).rotation.x=Math.PI/2;
+     orb(hull,blue,side*2.7,0,-3,.5,.5,.8)
+    }
+    const beacon=ring(hull,amber,0,0,0,4,.11);
+    beacon.rotation.x=Math.PI/2;
+    hull.userData.beacon=beacon
+   }
+   hull.visible=true;hull.userData.beacon.visible=guard;
+   const a=targets[at],b=targets[to],angle=clock*.12+j*2.4,r=a.radius+12+j%4*3;
+   hull.scale.setScalar(ships[2]?1.45:ships[1]?1:.8);
+   hull.position.copy(a.position);
+   if(eta){
+    hull.position.lerp(b.position,Math.max(0,Math.min(1,(now-start)/(eta-start))));
+    hull.lookAt(b.position)
+   }else{
+    hull.position.add(new T.Vector3(Math.cos(angle)*r,5*Math.sin(angle*2),Math.sin(angle)*r));
+    hull.rotation.y=-angle
+   }
+  }
+  beams.forEach(x=>x.visible=false);
+  for(let j=0;j<Math.min(32,list.length);j++){
+   const [c,at,,,,,guard]=list[j];
+   if(!guard||!data.armada.wars[at]||(clock+j*.2)%1.3>.19)continue;
+   const enemy=list.findIndex(u=>u[0]!==c&&u[1]===at&&u[6]);
+   if(enemy<0||enemy>=32)continue;
+   const ray=beams[j]??=cyl(scene,j%2?blue:amber,0,0,0,.13,1,.13);
+   const src=convoy[j].position,delta=convoy[enemy].position.clone().sub(src);
+   ray.visible=true;ray.position.copy(src).addScaledVector(delta,.5);
+   ray.scale.y=delta.length();
+   ray.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize())
+  }
   for(const [i,m] of models){
    if(i<11)m.root.rotation.y+=dt*.04;else m.body.rotation.y+=dt*.02;
    if(assets.has(i))assets.get(i).rotation.y+=dt*.22

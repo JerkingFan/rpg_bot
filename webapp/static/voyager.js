@@ -1,6 +1,6 @@
-import {newNames,newFacts} from './frontier.js?v=33';
+import {newNames,newFacts} from './frontier.js?v=34';
 import * as T from 'three';
-import {globe} from './colonies.js?v=33';
+import {globe} from './colonies.js?v=34';
 const $=id=>document.getElementById(id);
 const names=['Земля','Луна','Марс','Кольца Тефии','Ледяное ядро','Янтарный гигант','Маяк «Зенит»','Белая звезда'];
 const facts=[
@@ -247,7 +247,7 @@ export function explorer(api,save,pioneer){
   $('scan32').hidden=d>58;$('dock32').hidden=!(selected<3||selected>=11&&pioneer.developed(selected))||d>35;
   $('action33').hidden=selected<8||d>40;
   $('action33').textContent=selected<11?'Добыча':'Колония';
-  pioneer.animate(dt,craft);
+  pioneer.animate(dt,craft,targets);
   $('pilot32').textContent=cruise?'Ручной режим':'Автопилот';
   $('pilot32').classList.toggle('burn',cruise);
   $('speed32').textContent=Math.ceil(d)+' ед.   /   '+velocity.length().toFixed(0)+' ед/с';

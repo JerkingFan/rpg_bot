@@ -1,3 +1,4 @@
+import {chanceRoom} from './chance.js?v=34';
 import {buildCity} from './districts.js?v=30';
 
 // q — условие. answer — правильное число или массив допустимых ответов.
@@ -1413,6 +1414,7 @@ for(let i=0;i<8;i++){let c=sectors[i],g=group(disk);g.rotation.y=i*pi/4;let mesh
 cyl(museum,navy,0,.71,0,1.77,.36,1.77);ring(museum,mint,0,.91,0,.65,.054);spike(museum,cream,0,1.01,3.44,.37,.87).rotation.x=-pi/2;
 for(let i=0;i<4;i++){let g=group(musicHall,i%2?1.58:-1.58,0,i<2?-1.58:1.58);soft(g,steel,0,.3,0,3.06,.53,3.06,.17);let p=soft(g,new T.MeshStandardMaterial({color:palette2[i],emissive:palette2[i],emissiveIntensity:.09}),0,.63,0,2.84,.32,2.84,.153);pads.push(p);let n=board(g,String(i+1),0,.807,0,1.32,1.32,'transparent');n.rotation.x=-pi/2}
 // Учебное казино. Карты 0..51, достоинства от двойки до туза.
+const hall34=chanceRoom(rooms,n=>chanceLab.open(n),exitRoom);
 const chanceLab=(()=>{
  const ranks='2 3 4 5 6 7 8 9 10 В Д К Т'.split(' '), suits='♠♥♦♣';
  const pick=a=>a[Math.floor(R()*a.length)], deck=Array.from({length:52},(_,i)=>i);
@@ -1426,10 +1428,10 @@ const chanceLab=(()=>{
  const titles=['Автоматы','Покер','21','Колесо'];
  function open(n=0){
   tab=n;spinResult=null;museum.visible=n===3;
-  if(n===3){probUI();rooms.insertAdjacentHTML('afterbegin','<button id="backLab">← Игровые столы</button>');$('#backLab').onclick=()=>open();rooms.scrollTop=0;return}
-  rooms.innerHTML='<div id="labGame"><div class="labTop"><strong>♠ ШАНС</strong>'+titles.map((t,i)=>'<button data-tab="'+i+'" class="'+(n===i?'active':'')+'">'+t+'</button>').join('')+'<button id="exitRoom">В город ↗</button></div><div class="labGrid"><div id="felt"></div><div id="coach" aria-live="polite"></div></div></div>';
+  if(n===3){probUI();rooms.insertAdjacentHTML('afterbegin','<button id="backLab">← Игровые столы</button>');$('#backLab').onclick=hall34;rooms.scrollTop=0;return}
+  rooms.innerHTML='<div id="labGame"><div class="labTop"><button id="hall34">♠ Зал</button>'+titles.map((t,i)=>'<button data-tab="'+i+'" class="'+(n===i?'active':'')+'">'+t+'</button>').join('')+'<button id="exitRoom">В город ↗</button></div><div class="labGrid"><div id="felt"></div><div id="coach" aria-live="polite"></div></div></div>';
   rooms.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>open(+b.dataset.tab));
-  $('#exitRoom').onclick=exitRoom;deal();
+  $('#hall34').onclick=hall34;$('#exitRoom').onclick=exitRoom;deal();
  }
  function draw(){return pick(deck)}
  function deal(){
@@ -1564,7 +1566,7 @@ const chanceLab=(()=>{
  return {open};
 })();
 
-function activity(i){indoor(i===6?'chance':'music');pedestal.visible=lab.visible=false;museum.visible=i===6;musicHall.visible=i===7;if(i===6){experiment=0;spinResult=null;disk.rotation.y=0;spinEnd=0;chanceLab.open()}else memoryUI()}
+function activity(i){indoor(i===6?'chance':'music');pedestal.visible=lab.visible=false;museum.visible=i===6;musicHall.visible=i===7;if(i===6){experiment=0;spinResult=null;disk.rotation.y=0;spinEnd=0;hall34()}else memoryUI()}
 function probUI(){rooms.innerHTML='<small>ШАНС　 /　 ЛАБОРАТОРИЯ ВЕРОЯТНОСТЕЙ</small><h3>Колесо шанса</h3><p>Все 8 секторов равновероятны. Вероятность цвета равна числу его секторов, делённому на 8. Ставок нет.</p><div class="line"><select id="colorPick">'+words.map((s,i)=>'<option value="'+i+'">'+(i+1)+' · '+s+'</option>').join('')+'</select></div><div class="stat" id="probStats"></div><div class="line"><button class="action" id="oneSpin">Крутить</button><button id="manySpin">1000 опытов</button><button id="zeroSpin">Сброс</button></div><div class="note" id="spinNote">Какая доля выпадений будет у выбранного цвета?</div><p>За совпадение дают 3 условных очка, за промах снимают 1. Каков средний результат за ход?</p><div class="line"><button data-ev="-1">Убыток</button><button data-ev="0">Ноль</button><button data-ev="1">Прибыль</button></div><div id="ev"></div><div class="line"><button id="exitRoom">← В город</button></div>';
 $('#exitRoom').onclick=exitRoom;$('#colorPick').onchange=e=>{experiment=+e.target.value;$('#ev').textContent='';probRead()};
 $('#oneSpin').onclick=()=>{if(spinResult!==null)return;spinResult=Math.floor(R()*8);spinEnd+=pi*6+((2*pi-spinResult*pi/4-spinEnd%(2*pi))+2*pi)%(2*pi);$('#spinNote').textContent='Колесо вращается…'};
@@ -2022,7 +2024,7 @@ else if(o.kind===0||o.kind===8){
   const scroll=sub('.exBody')?.scrollTop||0;
   panel.dataset.view=tab;
   if(tab===11&&msg==='Данные обновлены')msg='';
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.3</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.4</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+button('tab:11','Обзор',tab===11?'primary':'')+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
    '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment,overview][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
@@ -2129,7 +2131,7 @@ else if(o.kind===0||o.kind===8){
 
 const skyline=panorama({city,group,box,orb,inst,glow});
 const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
-import {expedition} from './orbit.js?v=33';
+import {expedition} from './orbit.js?v=34';
 const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
  hero:()=>hero,net:v=>reborn.economy(v),
  available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),

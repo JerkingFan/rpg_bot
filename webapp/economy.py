@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from database.base import async_session
 from database.models import CityEconomy
 from webapp.deps import current_user_id, require_user
-from webapp import civic, parcels, freight, robots, shares, frontier
+from webapp import civic, parcels, freight, robots, shares, frontier, armada
 
 router = APIRouter(prefix="/api/city")
 PERIOD = 300
@@ -32,7 +32,7 @@ PUBLIC = (NPC, PORT)
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight", "robot", "shares", "frontier"] = "view"
+    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight", "robot", "shares", "frontier","armada"] = "view"
     program: str = Field(default="", max_length=1800)
     verb: str = Field(default="", max_length=16)
     title: str = Field(default="", max_length=24)
@@ -229,6 +229,7 @@ def advance(w, target):
         freight.tick(w, note)
         shares.tick(w,note)
         frontier.tick(w)
+        armada.tick(w)
         w["history"].append([w["tick"]*PERIOD, w["prices"][:], w["volume"]])
         del w["history"][144:]
         w["volume"] = [0]*5
@@ -241,7 +242,9 @@ def apply(w, uid, c):
     filled = None
     check(c.rev == p["rev"], "Состояние изменилось. Обнови терминал.")
     own = [o for o in w["orders"] if o["uid"] == uid]
-    if c.op == "shares":
+    if c.op == "armada":
+        filled=armada.act(w,uid,c)
+    elif c.op == "shares":
         filled=shares.transact(w,uid,c,note)
     elif c.op == "frontier":
         filled=frontier.act(w,uid,c,note)
@@ -337,7 +340,8 @@ async def transact(user=None, command=None):
             civic.register(w,uid)
             filled = apply(w, uid, command)
             result = snapshot(w, uid)
-            if command.op in ("manifest", "freight", "report", "robot","shares","frontier"):
+            if command.op in ("manifest", "freight", "report", "robot","shares","frontier","armada"):
+                result["armada"] = armada.view(w,result["me"])
                 result["freight"] = freight.view(w, uid)
                 result["listings"] = shares.view(w,result["me"])
                 result["frontier"] = frontier.view(w,result["me"])

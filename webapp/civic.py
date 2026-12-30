@@ -254,6 +254,10 @@ def act(w,uid,c,note):
             f["vacancy"] = dict(wage=n,role=c.role) if verb=="publish" else None
             f["applicants"] = []
         elif verb == "dissolve":
+            navy=f.get("navy",{})
+            require(not navy.get("groups") and not any(any(a) for a in navy.get("stores",{}).values())
+                    and not any(o["seller"]==code for o in w.get("armada",{}).get("orders",[])),
+                    "Освободи склады портов, сними предложения и спиши флоты")
             require(code not in w.get("equities",{}),"Публичную компанию закрыть нельзя")
             require(not (f["team"] or f["sites"] or f["loan"] or code in w["plots"].values()),
                     "Сначала закрой договоры, погаси кредит и продай здания")

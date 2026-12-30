@@ -1,0 +1,47 @@
+#orbitMenu #orbTabs button[data-cmd="tab:8"]{order:-4}
+#orbitMenu #orbTabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+#orbitMenu #orbTabs button{flex:1 0 auto;white-space:nowrap;padding:6px}
+#fleet34 .grid{margin-top:10px}
+#fleet34 .card34{position:static;transform:none;width:auto;max-height:none;overflow:visible;min-width:0;background:linear-gradient(140deg,#1b3150,#101d33);border:1px solid #88ddff27;border-radius:16px;padding:14px}
+#labGame .tables34 i{height:auto;overflow:visible;background:none;margin:0}
+#fleet34 .planet34,#ball34{margin-top:0}
+#fleet34 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#fleet34 select,#fleet34 input{background:#0b1528;color:#e3fcff;border:1px solid #8cc9ff55;padding:8px;border-radius:10px;font:inherit;width:auto;max-width:100%}
+#fleet34 input{width:80px;user-select:text}
+#fleet34 .war34{color:#ff9973}
+#fleet34 .hot{background:#8ff6d9;color:#0a2335}
+#fleet34 progress{width:100%;accent-color:#58ffde}
+.rate34{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff14;padding:6px 0;gap:10px}
+.planet34{display:inline-block;width:28px;height:28px;margin-right:10px;vertical-align:middle;border-radius:50%;background:radial-gradient(circle at 30% 20%,white,hsl(var(--h) 85% 65%),#0b1129 78%);box-shadow:0 0 18px hsl(var(--h) 80% 60% / .35)}
+.ship34{height:74px;margin-top:8px;display:grid;place-items:center;background:radial-gradient(ellipse,#08698177,transparent 70%)}
+.ship34:before{content:'';width:110px;height:50px;background:linear-gradient(#35e5ff,#667399 19%,#e0fffc 40%,#4a678c 50%,#132544 70%,#78ecff);clip-path:polygon(0 10%,55% 10%,60% 30%,88% 30%,100% 50%,88% 70%,60% 70%,55% 90%,0 90%,8% 60%,0 50%,8% 40%)}
+.ship34.s1:before{clip-path:polygon(0 0,75% 40%,100% 50%,0 100%,25% 60%,8% 50%,25% 40%);filter:hue-rotate(70deg)}
+.ship34.s2:before{width:156px;clip-path:polygon(0 0,65% 10%,30% 27%,90% 27%,100% 50%,90% 73%,30% 73%,65% 90%,0 100%,10% 67%,0 50%,10% 33%);filter:hue-rotate(180deg)}
+.club34 .floor34{flex:1;overflow:auto;min-height:0;padding:12px;background:radial-gradient(ellipse at 68% 0,#45204f88,transparent 65%),#100e21}
+.club34 .labTop{background:#19162e}
+#labGame #hall34{color:#ffdb91;border-color:#ffc88066}
+.marquee34{padding:14px 20px;border-radius:17px;border:1px solid #ffc68055;background:repeating-linear-gradient(115deg,#ffffff06 0 1px,transparent 1px 18px),linear-gradient(120deg,#612541,#20173c);color:#ffd69a}
+.marquee34 div{font:bold 10px monospace;letter-spacing:3px}
+.marquee34 strong{font:italic 1000 42px Arial;letter-spacing:-2px;text-shadow:0 0 22px #ff9561aa}
+.marquee34 p{margin:0;color:#ffe9df}
+.tables34{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+#labGame .tables34 button{background:radial-gradient(at 25% 0,hsl(var(--h) 52% 32%),#19152e 90%);border-color:hsl(var(--h) 60% 68% / .42);font:bold 16px system-ui;text-align:left;overflow:hidden;padding:15px;position:relative}
+.tables34 i{float:right;font:900 34px Arial;color:hsl(var(--h) 95% 78%);text-shadow:0 0 17px currentColor}
+.tables34 small{display:block;color:#fffd;font:500 12px system-ui;margin-top:4px}
+.board34{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;height:100%}
+.play34,.math34{border:1px solid #e6bc7966;border-radius:15px;padding:12px;overflow:auto}
+.play34{background:radial-gradient(ellipse,#165348,#0a2029);text-align:center}
+.math34{background:#1b172e;color:#ddd9ee}
+.math34 strong,#result34{color:#ffdb98;font-weight:900}
+#result34{margin:9px}
+#wheel34{margin:auto;position:relative;width:178px;height:178px;border:4px solid #e8ba72;border-radius:50%;box-shadow:0 0 0 3px #44221a,0 8px 18px #0006;transition:transform 1.18s cubic-bezier(.15,.55,.18,1)}
+#wheel34 span{position:absolute;left:50%;top:1px;width:16px;margin-left:-8px;height:84px;transform-origin:center bottom;font:800 9px Arial}
+#wheel34:after{content:'♠';display:grid;place-items:center;position:absolute;inset:23px;border:3px double #dbb078;border-radius:50%;background:radial-gradient(#693345,#291732);font-size:44px;color:#ffdb98}
+.play34:has(#wheel34):before{content:'▼';position:relative;display:block;margin:-9px auto -5px;z-index:2;color:#fff4af}
+#face34{font-size:60px;margin:18px auto;color:#ffecbe}
+.bacc34{font-size:15px;margin-bottom:12px}
+#labGame .bacc34 b{display:inline-block;background:ivory;color:#62142c;padding:12px 8px;margin:2px;border-radius:5px}
+#pins34{height:179px;position:relative;line-height:20px;letter-spacing:4px;font:10px/20px monospace;color:#82ffdb}
+#ball34{position:absolute;top:2px;left:calc(50% - 5px);width:10px;height:10px;background:#ffe593;box-shadow:0 0 10px gold;border-radius:50%}
+@media(max-width:640px){.tables34{grid-template-columns:repeat(2,1fr)}.board34{grid-template-columns:1fr;height:auto}.club34 .floor34{padding:6px}#labGame .tables34 button{padding:10px;font-size:13px}}
+@media(max-height:500px){.marquee34{padding:6px 12px}.marquee34 strong{font-size:28px}.marquee34 p{font-size:11px}#labGame .tables34 button{padding:8px;font-size:13px}.tables34 i{font-size:24px}.tables34 small{font-size:10px}.club34 .floor34{padding:6px}#wheel34{zoom:.72}.play34,.math34{padding:7px}.play34 .moves{gap:4px;flex-wrap:wrap}#labGame .play34 button{min-height:29px;font-size:11px;padding:4px 6px}}
