@@ -123,6 +123,10 @@ body:not(:has(.walking)) #spaceBar{top:24%;right:12px}
 #visitors div{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 #visitors::backdrop{background:#030712bb}
 @media(max-height:510px){#spaceBar{font-size:11px;top:4px}#spaceBar button{font-size:11px;padding:7px}}
+#parcelGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-height:28vh;overflow:auto}
+#exchange #parcelGrid button{padding:5px 3px;margin:0}
+#exchange .exCols{margin-bottom:14px}
+#exchange .exCols .exPills{margin-top:9px}
 </style>
 <style>
 :root{--accent:#beff63;--line:#ffffff24}body{font:600 clamp(12px,.96vw,17px) 'Segoe UI',Arial;background:#080e1a}main{right:13vw}aside{width:13vw;background:#060b15;border-color:#263346;font:700 .88vw monospace;letter-spacing:2px;color:#ffcb54}aside canvas{height:auto;max-height:80vh}aside em{color:#74fadc}main.menu:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#050912fa,#070c18ee 32%,transparent 62%),linear-gradient(0deg,#030915ed,transparent 19%,transparent 83%,#04091488);z-index:1}
@@ -189,7 +193,7 @@ body.hub aside,body.hub #spin,body.hub #tag,body.hub section,body.hub #hud,body.
 </style>
 <button id="returnCity">← В город</button>
 <div id="cityUI">
-<div id="brand"><small>НЕОНОВО 2.2 • ПОРТ</small>НЕОН<em>ОВО</em></div><div id="zoneLabel"></div>
+<div id="brand"><small>НЕОНОВО 2.3 • ПОРТ</small>НЕОН<em>ОВО</em></div><div id="zoneLabel"></div>
 <div id="funds"><button id="marketBtn" style="background:#c9ff73;color:#101933">₭ Город</button><button id="night" title="Сменить освещение">☾ Ночь</button><output id="cash"></output><button id="mapKey">Карта　M</button><button id="outfit">Персонаж</button></div>
 <canvas id="radar" width="360" height="360"></canvas>
 <div id="tips" class="slab"><kbd>WASD</kbd> бег　 <kbd>Shift</kbd> спринт　 <kbd>Пробел</kbd> прыжок　 <kbd>ЛКМ</kbd> обзор　 <kbd>E</kbd> войти</div>
@@ -581,18 +585,106 @@ const district=[
  ['Кофейня',46,27,'#ffc177'],['Мастерская',-46,27,'#ff815e'],['Оптика',-46,7,'#93ffda'],
  ['Дата-центр',46,-13,'#ae93ff'],['Доставка',46,7,'#7ae6ff']
 ];
-places.push(...district);
-let inside=null,offers=[],openDesk,makeApartment;
-function buildBranch(i){
- const [title,x,z,ink]=district[i],g=group(D,x,0,z-7),accent=glow(ink);
- const h=[7,8,7.5,14,9][i];
- block(x,z-7,12,10,h);
+const parcelInk=['#54fff0','#dbff56','#ffc071','#c3a2ff','#ff6991','#89cbff'];
+const parcelWall=['#1b3856','#216057','#b65d36','#593782','#8b324a','#c8ddec'];
+const cityLots=[],lotModels=new Map(),extensions=new Set();
+let eastLimit=78,openLand,updateLand;
+function plotTitle(l){
+ return !l.owner?'Земля №'+(l.id+1):l.kind<0?'Участок · '+l.company:(l.building?'Стройка · ':'')+l.sign
+}
+function drawPlot(l){
+ const g=group(city,l.x,0,l.z-7);
  const b=(...args)=>box(g,...args);
- b('#17243c',0,h/2,0,12,h,10);
+ const ink=l.kind<0?(l.owner?'#ffbf68':'#93ffa6'):parcelInk[l.neon];
+ const accent=glow(ink);
+ b('#26354b',0,.055,0,12.9,.12,10.8);
+ for(const side of [-1,1]){
+  b(accent,side*6.4,.15,0,.045,.045,10.8);
+  b(accent,0,.15,side*5.36,12.8,.045,.045);
+ }
+ if(l.kind<0||l.building){
+  for(const s of [-1,1])for(const t of [-1,1]){
+   b(steel,s*5.85,.58,t*4.86,.19,1.15,.19);
+   b(accent,s*5.85,1.17,t*4.86,.26,.23,.26)
+  }
+  for(const s of [-1,1])b(steel,s*2.7,1.22,5,.14,2.4,.17);
+  board(g,plotTitle(l),0,2.25,5.08,6.32,1.25,'#101c33',ink);
+  board(g,l.building?'СТРОИТЕЛЬСТВО':l.owner?'ЧАСТНАЯ ЗЕМЛЯ':'ПРОДАЁТСЯ   /   40 ₭',0,1.2,5.09,4.92,.75,'#0d162a','#ffffff');
+  if(l.building){
+   for(const x of [-5,0,5])for(const z of [-4,0,4])b('#d59039',x,3.8,z,.18,7.6,.18);
+   for(const y of [2.4,4.8,7.2])b('#859ab1',0,y,0,10.5,.18,8.5);
+   b('#e6932f',-5.8,5.2,-4,.42,10.4,.42);b('#ffca54',-.7,10,-4,14,.34,.34);
+   b(steel,4,8.97,-4,.07,2,.07);b(ink,4,7.96,-4,.4,.4,.4)
+  }else{
+   for(let j=0;j<4;j++)b('#374c63',0,.13,-3+j*2,11,.03,.04)
+  }
+ }else buildBranch(l,g,accent,ink);
+ inst(g);return g
+}
+function syncLand(list){
+ const current=inside?.site>=0?list[inside.lot]:null;
+ if(current&&current.owner===inside.owner&&current.kind===inside.site&&inside.design!==JSON.stringify(current)){
+  const old=pos.clone(),angle=az,view=tilt;
+  purge();city.add(hero);inside.model.sun.shadow.dispose();clearModel(inside.world);
+  const oldTilt=inside.oldTilt,key=inside.key;
+  inside=null;
+  goInside({room:key,layout:{...current,catalog:currentCatalog},rebuild:true});
+  if(!blocked(old.x,old.z))pos.copy(old);
+  inside.oldTilt=oldTilt;az=angle;tilt=view
+ }
+ if(!list.length)return;
+ let changes=false;
+ for(const l of list){
+  if(l.x>82&&!extensions.has(l.x)){
+   extensions.add(l.x);eastLimit=Math.max(eastLimit,l.x+8);
+   box(city,pave,l.x,-.52,0,19,1,160);
+   for(const z of [34,-34])box(city,asphalt,l.x,.008,z,19,.05,9);
+   for(const z of [28,8,-12,-38,-54,54])box(city,'#657889',l.x,.008,z,19,.06,2);
+  }
+  const old=lotModels.get(l.id);
+  if(old&&old.key===JSON.stringify(l))continue;
+  changes=true;
+  if(old){
+   old.g.traverse(m=>{if(m.isInstancedMesh)m.dispose()});
+   clearModel(old.g);
+   const i=solids.findIndex(s=>s.plot===l.id);if(i>=0)solids.splice(i,1)
+  }
+  cityLots[l.id]=l;
+  places[8+l.id]=[plotTitle(l),l.x,l.z,l.kind<0?'#99ffc1':parcelInk[l.neon]];
+  if(l.kind>=0){
+   solids.push({plot:l.id,x:l.x,z:l.z-7,w:12,d:10,h:16});
+   if(mode==='city'&&!inside&&Math.abs(pos.x-l.x)<6.5&&Math.abs(pos.z-l.z+7)<5.5)pos.z=l.z;
+  }
+  lotModels.set(l.id,{key:JSON.stringify(l),g:drawPlot(l)})
+ }
+ if(changes){
+  const dest=$('#dest');dest.replaceChildren();
+  places.forEach(([s],i)=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>route(i);dest.append(b)});
+  trail();if(!chart.hidden)mapDraw(true);
+  updateLand?.(list)
+ }
+}
+let currentCatalog;
+
+let inside=null,offers=[],openDesk,makeApartment;
+function buildBranch(l,g,accent,ink){
+ const title=l.sign,i=l.kind,h=[7,8,7.5,14,9][i],wall=parcelWall[l.facade];
+ const b=(...args)=>box(g,...args);
+ b(wall,0,h/2,0,12,h,10);
+ if(l.style===1){
+  for(let n=-5;n<=5;n++)if(Math.abs(n)>1)b(wall,n,h*.5,5.34,.26,h,.46)
+ }else if(l.style===2){
+  for(let s of [-1,1])for(let n=0;n<3;n++){
+   b(wall,s*(6-n*.43),h*.52,5.34,.34,h+n*.58,.64);
+   b(accent,s*(6-n*.43),h*.52,5.69,.06,h+n*.58,.06)
+  }
+  for(let n=0;n<3;n++)b(wall,0,h+n*.36,4,10-n*2,.4,2.1)
+ }else{b(accent,0,4.35,5.76,12,.07,1.4);b(wall,0,.4,5.18,12,.52,.33)}
+
  b('#263956',0,h+.25,0,12.5,.5,10.5);
  b(accent,0,h+.53,0,12.5,.08,10.5);
  for(let s of [-1,1]){
-  b('#274363',s*3.86,2.1,5.08,4.04,3.8,.16);
+  b(l.style===0?'#377c98':'#274363',s*3.86,2.1,5.08,4.04,3.8,.16);
   b(accent,s*3.92,3.78,5.19,3.77,.08,.08);
   b(accent,s*3.92,.62,5.19,3.77,.09,.08);
   for(let n=0;n<3;n++)b(i===0?bright:accent,s*(2.84+n*.94),2.96,5.17,.43,.22,.07);
@@ -604,7 +696,8 @@ function buildBranch(i){
   for(let y=2;y<h-1;y+=2)for(let k=-3;k<=3;k++)b(k%2?'#314866':accent,s*6.02,y,k*1.24,.11,1.1,1);
  }
  b(accent,0,4.13,5.24,3.2,.12,.19);
- board(g,title.toUpperCase(),0,5.35,5.23,10,1.71,'#0b1429',ink);
+ board(g,'№'+(l.id+1)+'   /   '+district[i][0]+'   /   '+(l.active?'ОТКРЫТО':'ПАУЗА'),0,3.54,5.42,3,.54,'#0b1429',ink);
+ board(g,title.toUpperCase(),0,5.35,5.78,10,1.71,'#0b1429',ink);
  ring(g,accent,0,.09,7,1.7,.06);
  if(i===0){
   for(let n=-7;n<=7;n++)b(n%2?cream:'#e35254',n*.8,4.38,5.94,.8,.2,1.97).rotation.x=.23;
@@ -646,10 +739,10 @@ for(let j=-2;j<=2;j++)for(let l=0;l<3;l++)if(rand()>.58)box(g,bright,w*j*.16,4.7
 box(g,i%2?mint:bright,0,2.97,s*(d/2+.25),w,.12,.12)}}
 box(g,slate,0,h+.25,0,w+.44,.55,d+.44);box(g,wall,0,h+1,0,w*.5,1.66,d*.5);
 if(i%3===0){cyl(g,slate,0,h+3,0,.21,6,.21);orb(g,rose,0,h+6,0,.44,.44,.44)}}
-for(let i=0;i<74;i++){let u=i*2*pi/74,r=108+rand()*39;tower(S(u)*r,C(u)*r,9+rand()*8,8+rand()*7,11+rand()*49,i,false)}
+for(let i=0;i<74;i++){let u=i*2*pi/74,r=108+rand()*39;if(S(u)*r>80&&Math.abs(C(u)*r)<92)continue;tower(S(u)*r,C(u)*r,9+rand()*8,8+rand()*7,11+rand()*49,i,false)}
 for(let x of [-62,-46,-22,0,22,46,62])for(let z of [-62,-46,-20,0,20,46,62]){
 if(Math.abs(x)<34&&z>=-20&&z<=20||x<0&&z<-39&&x<-39||z===62||z===46&&(x===0||x===46||Math.abs(x)===22)||x===0&&z<-35)continue;
-if(district.some(([,a,b])=>x===a&&z===b-7))continue;
+if(Math.abs(x)===46&&[-20,0,20].includes(z)||Math.abs(x)===62&&[-20,0,20].includes(z)||Math.abs(x)===22&&z<-35)continue;
 tower(x,z,10+rand()*3,10+rand()*3,8+rand()*(z>0?16:30),Math.floor(rand()*20))}
 function palm(x,z,h=6){let g=group(D,x,0,z);cyl(g,'#966551',0,h*.5,0,.37,h,.37);cyl(g,cream,0,.32,0,1.93,.64,1.93);cyl(g,'#256d54',0,.69,0,1.64,.18,1.64);
 for(let i=0;i<9;i++){let l=group(g,0,h,0);l.rotation.y=i*2.4;let c=['#269976','#197c64','#66b548'][i%3];let a=orb(l,c,0,.43,1.09,.94,.29,2.74);a.rotation.x=-.37;orb(l,c,0,.52,2.64,.76,.237,1.76).rotation.x=.58}
@@ -694,7 +787,7 @@ for(let j=0;j<20;j++){let g=group(city),s=j%2?1:-1;box(g,[coral,cream,lemon,aqua
 for(let i=0;i<18;i++){let g=group(city),col=[coral,lemon,navy,aqua,slate][i%5];let coat=group(g);soft(coat,col,0,1.28,0,.79,.87,.49,.13);soft(coat,['#d18860','#f2bf8e','#734435'][i%3],0,1.99,0,.68,.67,.59);soft(coat,i%2?navy:cream,0,2.29,0,.736,.245,.663);soft(coat,navy,0,2.028,.304,.668,.149,.076);box(coat,ice,0,2.041,.349,.53,.031,.023);soft(coat,steel,0,1.28,-.309,.53,.62,.22);box(coat,cream,0,1.38,-.426,.33,.06,.02);box(coat,cream,0,1.31,.26,.061,.678,.047);let feet=[];for(let s of [-1,1]){soft(coat,col,s*.47,1.266,0,.227,.793,.352);soft(coat,black,s*.47,.88,.059,.212,.21,.23);let f=group(g,s*.2,.87,0);box(f,navy,0,-.418,0,.32,.88,.31);box(f,cream,0,-.78,.086,.34,.21,.52);feet.push(f)}batch(coat);g.scale.setScalar(.85);people.push({g,feet})}
 for(let [x,z] of [[0,18],[0,11],[0,4],[-6,14],[6,14],[-13,12],[13,12],[-20,18],[20,18],[-26,0],[26,0],[0,33],[0,43],[0,56],[0,66],[0,75],[-49,-47],[50,64],[-45,42],[55,-38],[-20,-30],[20,-30],[0,-43],[0,-61]]){
 let g=group(city,x,1,z);cyl(g,gold,0,0,0,.81,.174,.81).rotation.x=pi/2;ring(g,lemon,0,0,.111,.319,.054).rotation.x=0;box(g,lemon,0,0,.111,.221,.221,.04).rotation.z=.785;g.visible=!record.gems.includes(gems.length);gems.push(g)}
-district.forEach((_,i)=>buildBranch(i));
+
 inst(D);
 const foot=new T.Mesh(new T.CircleGeometry(.65,32),new T.MeshBasicMaterial({color:0x101530,transparent:true,opacity:.31,depthWrite:false}));foot.rotation.x=-pi/2;city.add(foot);
 const targetFlag=group(city);for(let i=0;i<9;i++){let a=group(targetFlag);for(let s of [-1,1])box(a,lime,s*.18,0,0,.46,.05,.14).rotation.y=-s*.56;posts.push(a)}
@@ -709,17 +802,17 @@ function lobby(custom=false){if(riding)cityEvent(5);leave();mode='arena';scene.a
 function backTown(){cleanupTeam();$('#again').onclick=start;wear(record.equip);main.querySelectorAll('u').forEach(el=>el.remove());if(mode!=='arena')return;for(let a of [...items,...bits])a.o.removeFromParent();items.length=bits.length=0;$('#hud').classList.remove('paused');$('article').hidden=true;$('#pop').textContent='';legs.forEach(l=>l.rotation.x=0);home()}
 $('#returnCity').onclick=backTown;$('#outfit').onclick=()=>lobby(true);
 function visit(i){if(mode!=="city"||!chart.hidden)return;if(inside){if(near===99)openDesk();return}
-if(i>=8){release();emit({type:'move',place:'city',x:pos.x,y:pos.y,z:pos.z,a:hero.rotation.y,color:P.hood,hat:P.cap});emit({type:'site',target:i-8});return}
+if(i>=8){release();if(cityLots[i-8]?.kind<0||cityLots[i-8]?.building)return openLand(i-8);emit({type:'move',place:'city',x:pos.x,y:pos.y,z:pos.z,a:hero.rotation.y,color:P.hood,hat:P.cap});emit({type:'site',target:i-8});return}
 if(i>=6)return activity(i);if(i>2)return cityEvent(i);if(i===0)lobby();else if(i===1)shop();else if(i===2)factory()}
 $('#call').onclick=()=>visit(near);
 function route(i){focus=i;closeChart();trail()}
 function trail(){let el=$('#trail');el.innerHTML='<strong>Маршрут</strong><span>Победы '+record.wins+'　•　Задачи '+record.won.length+'/5</span>';for(let i of race>=0?[]:focus<0?[0,1,2,6,7]:[focus]){let b=document.createElement('button');b.innerHTML='<em style="color:'+places[i][3]+'">◆</em> '+places[i][0]+' <output style="float:right"></output>';b.dataset.point=i;b.onclick=()=>route(focus===i?-1:i);el.append(b)}if(race>=0){let b=document.createElement('button');b.textContent='Завершить забег';b.onclick=()=>{race=-1;trail()};el.append(b)}if(focus>=0)el.insertAdjacentHTML('beforeend','<span>Нажми ещё раз для отмены</span>')}
 function mapDraw(big){
-let m=$(big?'#bigmap':'#radar'),ctx=m.getContext('2d'),n=m.width/2,k=big?n/90:n/47,x=big?0:pos.x,z=big?0:pos.z;ctx.save();ctx.translate(n-k*x,n-k*z);ctx.scale(k,k);ctx.fillStyle='#0c354a';ctx.fillRect(-200,-200,400,400);ctx.fillStyle='#23354c';ctx.fillRect(-82,-86,164,166);ctx.fillStyle='#386d60';ctx.fillRect(-67,-67,28,28);ctx.fillStyle='#485870';for(let i of [-72,-34,34,72]){ctx.fillRect(i-4,-80,8,160);ctx.fillRect(-79,i-4,158,8)}
+let m=$(big?'#bigmap':'#radar'),ctx=m.getContext('2d'),n=m.width/2,k=big?n/Math.max(90,(eastLimit+102)/2):n/47,x=big?Math.max(0,(eastLimit-78)/2):pos.x,z=big?0:pos.z;ctx.save();ctx.translate(n-k*x,n-k*z);ctx.scale(k,k);ctx.fillStyle='#0c354a';ctx.fillRect(-200,-200,400,400);ctx.fillStyle='#23354c';ctx.fillRect(-82,-86,eastLimit+86,166);ctx.fillStyle='#386d60';ctx.fillRect(-67,-67,28,28);ctx.fillStyle='#485870';for(let i of [-72,-34,34,72]){ctx.fillRect(i-4,-80,8,160);ctx.fillRect(-79,i-4,158,8)}
 ctx.fillStyle='#101e32';for(let b of solids)if(b.w>3)ctx.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);
 for(let g of gems)if(g.visible){ctx.fillStyle='#ffdc59';ctx.beginPath();ctx.arc(g.position.x,g.position.z,.68,0,2*pi);ctx.fill()}
 if(focus>=0){ctx.strokeStyle='#cfff78';ctx.lineWidth=.6;ctx.setLineDash([1.5,1.2]);ctx.beginPath();ctx.moveTo(pos.x,pos.z);ctx.lineTo(...places[focus].slice(1,3));ctx.stroke()}
-places.forEach(([s,a,b,c],i)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(a,b,2.25,0,2*pi);ctx.fill();if(big){ctx.textAlign='center';ctx.font='bold 4px Arial';ctx.fillText(s,a,b-4)}});if(race>=0){ctx.strokeStyle='#bdff3a';ctx.lineWidth=1;ctx.beginPath();ctx.arc(...course[race],3.7,0,pi*2);ctx.stroke()}for(let p of roster)if(p.id!==myId&&p.place==="city"){ctx.fillStyle="#63ffff";ctx.beginPath();ctx.arc(p.x,p.z,1.52,0,2*pi);ctx.fill()}ctx.translate(pos.x,pos.z);ctx.rotate(-az);ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(0,-3);ctx.lineTo(2.4,2.5);ctx.lineTo(0,1.5);ctx.lineTo(-2.4,2.5);ctx.fill();ctx.restore()}
+places.forEach(([s,a,b,c],i)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(a,b,2.25,0,2*pi);ctx.fill();if(big){ctx.textAlign='center';ctx.font='bold 4px Arial';ctx.fillText(i>=8?'№'+(i-7):s,a,b-4)}});if(race>=0){ctx.strokeStyle='#bdff3a';ctx.lineWidth=1;ctx.beginPath();ctx.arc(...course[race],3.7,0,pi*2);ctx.stroke()}for(let p of roster)if(p.id!==myId&&p.place==="city"){ctx.fillStyle="#63ffff";ctx.beginPath();ctx.arc(p.x,p.z,1.52,0,2*pi);ctx.fill()}ctx.translate(pos.x,pos.z);ctx.rotate(-az);ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(0,-3);ctx.lineTo(2.4,2.5);ctx.lineTo(0,1.5);ctx.lineTo(-2.4,2.5);ctx.fill();ctx.restore()}
 function closeChart(){chart.hidden=true}
 function toggleMap(){if(riding||inside)return;toggleChat(false);if(!chart.hidden)return closeChart();release();chart.hidden=false;mapDraw(true)}
 $('#mapKey').onclick=$('#radar').onclick=toggleMap;$('#closeMap').onclick=closeChart;
@@ -731,7 +824,7 @@ people.forEach(({g,feet},i)=>{let v=S(u*.115+i*2.3),s=i%2?1:-1;g.position.set(i<
 if(riding)keys={};let forward=new V(-S(az),0,-C(az)),side=new V(C(az),0,-S(az)),move=riding?new V():walkVector(forward,side);
 if(keys.Space&&pos.y===0)vy=8;vy-=22*dt;pos.y=Math.max(0,pos.y+vy*dt);
 let d=dt*(keys.ShiftLeft||keys.ShiftRight?15:8.6);
-for(let axis of ['x','z']){let old=pos[axis];pos[axis]=clamp(old+move[axis]*d,-78,axis==='x'?78:77.9);for(let b of solids)if(pos.y<b.h&&Math.abs(pos.x-b.x)<b.w/2+.45&&Math.abs(pos.z-b.z)<b.d/2+.45){pos[axis]=old;break}}
+for(let axis of ['x','z']){let old=pos[axis];pos[axis]=clamp(old+move[axis]*d,-78,axis==='x'?eastLimit:77.9);for(let b of solids)if(pos.y<b.h&&Math.abs(pos.x-b.x)<b.w/2+.45&&Math.abs(pos.z-b.z)<b.d/2+.45){pos[axis]=old;break}}
 if(move.lengthSq()){let a=Math.atan2(move.x,move.z)-hero.rotation.y;hero.rotation.y+=Math.atan2(S(a),C(a))*Math.min(1,dt*17);step+=d*1.36}
 legs[0].rotation.x=pos.y>.1?.65:move.length()*.75*S(step);legs[1].rotation.x=-legs[0].rotation.x;body.position.y=.044*Math.abs(S(step))+.016*S(u*4);foot.position.set(pos.x,.115,pos.z);
 let pivot=pos.clone().setY(2.73+pos.y*.72),back=forward.clone().multiplyScalar(-C(tilt)).setY(S(tilt)),len=cam.aspect<1?9.8:7.8;
@@ -1038,40 +1131,22 @@ function spaceControls(){
  $('#guestBtn').textContent=host?'Гости':'В гости · '+offers.length;
  spaceBar.querySelector('span').textContent=inside?.title||'';
 }
-function shopInterior(scene,i,obstacles){
- const accent=district[i][3],b=(...v)=>box(scene,...v);
- board(scene,district[i][0].toUpperCase(),10,4.35,.43,10.3,1.44,'#0e1933',accent);
+function shopInterior(scene,i,obstacles,layout){
+ const accent=parcelInk[layout.neon],b=(...v)=>box(scene,...v);
+ board(scene,layout.sign.toUpperCase(),10,4.35,.43,10.3,1.44,'#0e1933',accent);
  b('#17263a',10,.88,4,8,1.76,1.7);b(accent,10,1.82,4,8.17,.12,1.88);
  b(accent,10,.79,4.87,7.88,.08,.08);
  b(steel,10,2.25,4,.13,.8,.15);b(navy,10,2.66,4,2,1.13,.14);
  board(scene,'ЗАКАЗЫ',10,2.66,4.09,1.9,.84,'#122336',accent);
  obstacles.push([6,3.1,14,4.9]);
  ring(scene,accent,10,.044,6.8,1.5,.04);
- for(let s of [-1,1]){
-  const x=10+s*7;
-  for(let n=0;n<3;n++){
-   const z=3+n*4;
-   obstacles.push([x-1.3,z-1.4,x+1.3,z+1.4]);
-   if(i===0){
-    cyl(scene,'#c78859',x,1.4,z,1.17,.17,1.17);cyl(scene,steel,x,.7,z,.14,1.4,.14);
-    for(let d of [-1,1]){b('#bb6150',x,.51,z+d*1.25,1.7,.91,.71);cyl(scene,cream,x+.4*d,1.66,z,.19,.38,.16)}
-   }else if(i===1){
-    b(steel,x,.8,z,2.5,1.6,2.5);b(accent,x-.94,2.34,z,.48,1.5,1.34);b(accent,x,3.1,z,2.32,.42,1.5);cyl(scene,cream,x+.55,2.62,z,.22,.71,.22)
-   }else if(i===2){
-    b('#355a70',x,.8,z,2.3,1.6,2.3);b(accent,x,1.66,z,2.4,.16,2.4);
-    const gem=obj(scene,new T.OctahedronGeometry(1),accent,x,2.91,z);gem.scale.y=1.2
-   }else if(i===3){
-    b(navy,x,2.35,z,2.48,4.7,2.5);
-    for(let k=0;k<11;k++){b(steel,x,.45+k*.36,z,2.55,.28,2.53);b(k%3?accent:mint,x,.48+k*.36,z+1.29,1.79,.07,.07)}
-   }else for(let j=0;j<=n;j++){b('#b97a4e',x, .64+j*1.3,z,2.38,1.26,2.19);b(cream,x,.64+j*1.3,z,.32,1.29,2.22)}
-  }
- }
+ for(const x of [1,19])b(accent,x,5.4,8,.13,.13,15);
 }
 function goInside(m){
  if(inside||mode!=='city')return;
  if(riding)cityEvent(5);
- document.querySelectorAll('dialog[open]').forEach(d=>d.close());toggleChat(false);leave();purge();
- const site=m.room.startsWith('site:')?Number(m.room.split(':')[1]):-1;
+ if(!m.rebuild)document.querySelectorAll('dialog[open]').forEach(d=>d.close());toggleChat(false);if(!m.rebuild)leave();purge();
+ const site=m.room.startsWith('site:')?m.layout.kind:-1;
  const layout=m.layout||{theme:site%3,furniture:[],catalog:[]};
  const model=makeApartment(layout,layout.catalog,-1),world=new T.Scene(),obstacles=[];
  world.background=new T.Color('#15213c');model.scene.scale.setScalar(2);world.add(model.scene);
@@ -1080,12 +1155,12 @@ function goInside(m){
   let [, ,w,d]=layout.catalog[o.kind];if(o.r%2)[w,d]=[d,w];
   obstacles.push([o.x*2,o.z*2,(o.x+w)*2,(o.z+d)*2])
  }
- if(site>=0)shopInterior(world,site,obstacles);
+ if(site>=0){currentCatalog=layout.catalog;shopInterior(world,site,obstacles,layout)}
  for(const [x,z,w,d] of [[10,16.12,20,.24],[20.12,8,.24,16]]){
   box(world,'#233753',x,2.95,z,w,6,d);box(world,mint,x,5.17,z-.13,w,.09,d)
  }
- const title=site>=0?district[site][0]:'Квартира №'+layout.code;
- inside={key:m.room,site,world,model,obstacles,title,oldTilt:tilt};
+ const title=site>=0?layout.sign:'Квартира №'+layout.code;
+ const {catalog,...design}=layout;inside={key:m.room,site,lot:layout.id,owner:layout.owner,design:JSON.stringify(design),world,model,obstacles,title,oldTilt:tilt};
  ui.classList.add('walking');lines.replaceChildren();feedTime=0;
  world.add(hero);hero.visible=true;weapon.visible=false;pos=hero.position;
  const occupied=(x,z)=>blocked(x,z)||roster.some(p=>p.id!==myId&&p.place===m.room&&Math.hypot(p.x-x,p.z-z)<1.6);
@@ -1159,6 +1234,7 @@ let g=group(scene,a.sx,.09,a.sz),length=Math.hypot(a.x-a.sx,a.z-a.sz);g.rotation
 for(let h of b.hazards){let o=spawn(h.id,()=>h.r?ring(scene,pink,h.x,.16,h.z,1,.026):box(scene,eyes,h.x,1.53,h.z,.56,1.39,.56));if(h.r)o.scale.setScalar(h.r);else{o.position.set(h.x,1.53,h.z);o.rotation.z=b.time*9}}
 for(let [id,o] of netObjects)if(!ids.has(id)){o.removeFromParent();o.traverse(m=>{if(m.geometry?.type==='TorusGeometry')m.geometry.dispose()});netObjects.delete(id)}}
 function receive(m){
+ if(m.type==='plots'){syncLand(m.plots);return}
  if(m.type==='inside'){goInside(m);return}
 if(m.type==='party'){confetti(m.x,m.z);tell(m.text);return}
 if(m.type==='hello'){if(firstArrival){firstArrival=false;let j=m.spawn;pos.x=j%5===0?0:((j%5+1)>>1)*2.1*(j%2?1:-1);pos.z=28-Math.floor(j/5)*2.7;savedPos.copy(pos)}secret=m.secret;myId=m.id;nick.value=m.name;login.hidden=true;lines.replaceChildren();m.history.forEach(x=>chatLine(x,true));return}
@@ -1229,7 +1305,7 @@ venue(6,-18,56,'ШАНС', '#812ea6',rose);venue(7,18,56,'РИТМ',aqua,mint);
 for(let s of [-1,1]){let g=group(boulevard,s*12,0,30);g.rotation.y=pi;box(g,navy,0,2,0,.19,4,.21);board(g,s===1?'← РИТМ':'ШАНС →',0,3.75,.12,4.66,1.14,'#09162d',s===1?'#73ffe6':'#ffb0dd')}
 inst(boulevard);
 function living(dt){cityEffects(dt);train.position.set((clock*12)%220-118,11.01,-24);dust.position.y=S(clock*.38)*2;dust.rotation.y=.013*clock;displays.forEach(g=>{g.rotation.y=clock*2;g.position.y=1.6+.2*S(clock*3)});if(riding||!chart.hidden)return;
-for(let i of [6,7,8,9,10,11,12]){let [,x,z]=places[i];if(Math.hypot(pos.x-x,pos.z-z)<4.7){near=i;$('#call').hidden=false;$('#call').textContent='E　 Войти • '+places[i][0]}}}
+for(let i=6;i<places.length;i++){let [,x,z]=places[i];if(Math.hypot(pos.x-x,pos.z-z)<4.7){near=i;$('#call').hidden=false;$('#call').textContent='E　 Войти • '+places[i][0]}}}
 
 // Парные приветствия, витрины и огни города
 const confettiBits=[];
@@ -1527,14 +1603,73 @@ wear(record.equip);home();
     (owner?'<h3>Доска вакансий</h3>'+(f.vacancy?a.roles[f.vacancy.role]+' · '+f.vacancy.wage+' ₭/ч '+go('unlist','Закрыть вакансию')+f.applicants.map(id=>go('offer','Пригласить №'+id,id,'sell')).join(''):'Выбери профессию и оклад выше. Номер для публикации не нужен. '+go('publish','Опубликовать вакансию')):'')+
     '<p>Каждая разная профессия в активной смене даёт +15% к выручке. Работать можно офлайн.</p>')+'</div>';
  }
+ let chosenLot=0,workshop=-1;
+ const premises=()=>workshop<0?data.me:data.civic.company?.sites[workshop];
+ const catalogFor=()=>workshop<0?data.civic.catalog:[...data.civic.catalog,...data.civic.machines];
+ openLand=id=>{chosenLot=id;workshop=-1;open(6)};
+ updateLand=list=>{if(data)data.civic.plots=list};
+ function plotsUI(){
+  const a=data.civic,f=a.company,owner=f?.owner===data.me.code;
+  const land=a.plots[chosenLot]||a.plots[0],mine=owner&&land.owner===f.owner;
+  const pick=a.plots.map(l=>'<option value="'+l.id+'" '+(l.id===land.id?'selected':'')+'>№'+(l.id+1)+' · '+(l.owner===data.me.code?'Мой · ':'')+plotTitle(l)+'</option>').join('');
+  const nav=button('locate:'+land.id,'Маршрут ↗','sell');
+  let action='';
+  if(!land.owner){
+   action=owner?go('claim','Купить землю · 40 ₭',land.id,'primary'):'Для покупки нужен директор компании.';
+  }else if(mine&&land.kind<0){
+   action='<p>Выбери проект. Строительство закончится в следующем цикле, максимум через пять минут.</p>'+a.buildings.map(([name,cost],i)=>f.sites[i]?'':go('construct',name+' · '+(cost-40)+' ₭',i,'exRow')).join('')+go('releaseplot','Вернуть землю за 30 ₭',land.id)
+  }else if(land.kind>=0){
+   action='<p>'+land.company+' · '+a.buildings[land.kind][0]+' · '+(land.building?'строится':land.active?'открыто':'пауза')+'</p>'+
+    (mine?button('designer:'+land.kind,'Настроить здание','primary')+(land.building?go('rush','Завершить за 2 титана',land.kind):''):'')
+  }else action='Владелец · '+land.company;
+  return '<div class="exCols"><div><h2>Земельный реестр</h2><select id="lotPicker">'+pick+'</select><div id="parcelGrid">'+a.plots.map(l=>button('lot:'+l.id,(l.id+1)+' '+(!l.owner?'＋':l.building?'▧':l.kind<0?'◇':'▰'),l.id===land.id?'primary':l.owner===data.me.code?'sell':'')).join('')+'</div><p>＋ свободно　◇ куплено　▧ стройка　▰ готово</p></div><div><h2>'+plotTitle(land)+'</h2>Адрес №'+(land.id+1)+' · X '+land.x+' / Z '+land.z+'<div class="exPills">'+nav+'</div>'+action+'</div></div>'
+ }
+ function designPanel(){
+  const b=premises(),a=data.civic;
+  const options=(id,names,choice)=>'<select id="'+id+'">'+names.map((s,k)=>'<option value="'+k+'" '+(choice===k?'selected':'')+'>'+s+'</option>').join('')+'</select>';
+  const colors=['Океан','Малахит','Терракота','Аметист','Гранат','Лёд'];
+  return '<h2>Фасад №'+(b.lot+1)+'</h2><label>Вывеска<input id="signage" maxlength="24" value="'+b.sign+'"></label>Архитектура'+options('stylePick',['Панорама','Ламели','Ар-деко'],b.style)+'Стены'+options('wallPick',colors,b.facade)+'Неон'+options('neonPick',['Бирюза','Лайм','Янтарь','Сирень','Роза','Голубой'],b.neon)+'Интерьер'+options('roomPick',['Север','Лофт','Лаванда'],b.theme)+button('saveDesign','Применить','primary')+'<p>Для смены оборудования открой «Вещи». Установленная профильная техника добавляет по 5% к выручке за смену, максимум 25%.</p>'
+ }
+ function lotAction(op,i){
+  if(op==='lot'){chosenLot=i;sub('.exBody').scrollTop=0;render();return}
+  if(op==='locate'){
+   if(inside||mode!=='city'){sub('#exMsg').textContent='Для маршрута выйди на улицу';return}
+   if(!places[8+i])return;
+   panel.close();route(8+i);return
+  }
+  if(op==='designer'){
+   workshop=i;selected=0;homePage=2;tab=10;render();return
+  }
+  const b=premises();
+  return sendCivic({verb:'design',lot:b.lot,item:workshop,title:sub('#signage').value,role:+sub('#stylePick').value,color:+sub('#wallPick').value,neon:+sub('#neonPick').value,theme:+sub('#roomPick').value})
+ }
+ function parcelForm(c,prompts){
+  const k=c.target,a=data.civic;
+  if(['claim','releaseplot','construct','rush'].includes(c.verb)){
+   c.lot=chosenLot;
+   if(c.verb==='construct'||c.verb==='rush')c.item=k;
+   prompts.claim='Купить участок №'+(chosenLot+1)+' за 40 ₭?';
+   prompts.releaseplot='Вернуть участок за 30 ₭?';
+   if(c.verb==='construct')prompts.construct='Строить на участке №'+(chosenLot+1)+' за '+(a.buildings[k][1]-40)+' ₭?';
+   prompts.rush='Списать 2 титана со склада компании?'
+  }
+  if(c.verb==='equip'){
+   c.lot=premises().lot;c.item=workshop;
+   const o=catalogFor()[k];prompts.equip='Купить '+o[0]+' за '+o[1]+' ₭ из казны?'
+  }
+  prompts.resell='Продать здание вместе с землёй и оборудованием? Отдельной компенсации за оборудование нет.'
+ }
+
  function estate(){
   const a=data.civic,f=a.company,p=data.me,owner=f?.owner===p.code;
-  if(!f)return '<h2>Коммерческая недвижимость</h2>Сначала открой компанию или прими приглашение. '+button('tab:5','Компании');
-  return '<h2>'+f.name+' · казна '+f.cash+' ₭</h2><p>Помещения покупаются компанией. Каждый час предприятие расходует сырьё и выполняет заказ города. Повышенный спрос добавляет 20%. Без сырья выручки нет. Остановка обнуляет текущую смену.</p><div class="exCols">'+block('Склад компании',f.stock.map((n,i)=>'<div class="exRow">'+tag(i)+'　'+n+' шт. <span>У тебя '+p.goods[i]+'</span></div>').join('')+
+  if(!f)return plotsUI()+'<h2>Коммерческая недвижимость</h2>Сначала открой компанию или прими приглашение. '+button('tab:5','Компании');
+  return plotsUI()+'<h2>'+f.name+' · казна '+f.cash+' ₭</h2><p>Помещения покупаются компанией. Каждый час предприятие расходует сырьё и выполняет заказ города. Повышенный спрос добавляет 20%. Без сырья выручки нет. Остановка обнуляет текущую смену.</p><div class="exCols">'+block('Склад компании',f.stock.map((n,i)=>'<div class="exRow">'+tag(i)+'　'+n+' шт. <span>У тебя '+p.goods[i]+'</span></div>').join('')+
    (owner?'<select id="supplyItem">'+data.items.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')+'</select>'+field('units','Со своего склада',3)+go('supply','Передать сырьё',0,'primary'):'') )+
    a.buildings.map(([name,cost,fee,i,n,gross],k)=>{
     const b=f.sites[k];
-    return block(name,'<p>'+n+' '+tag(i)+' → '+gross+' ₭/ч до бонусов</p>'+(b?b.status+' · всего '+b.earned+' ₭'+(b.next?'<p>Расчёт '+dt(b.next)+'</p>':''):'Покупка '+cost+' ₭ · запуск '+fee+' ₭')+'<div class="exPills">'+(!owner?'':!b?go('property','Купить здание',k,'primary'):b.next?go('pause','Остановить',k):go('launch',b.opened?'Продолжить':'Открыть за '+fee+' ₭',k,'primary')+go('resell','Продать за '+Math.floor(cost*.75)+' ₭',k))+'</div>');
+    if(!b)return block(name,'Стройка '+(cost-40)+' ₭ · запуск '+fee+' ₭<p>Выбери участок в реестре выше.</p>');
+    const bonus=Math.min(25,b.furniture.filter(o=>o.x>=0&&o.kind===15+k).length*5);
+    return block(name+' · №'+(b.lot+1),'<p>'+b.sign+' · '+n+' '+tag(i)+' → '+gross+' ₭/ч · техника +'+bonus+'%</p>'+b.status+' · всего '+b.earned+' ₭'+(b.next?'<p>Расчёт '+dt(b.next)+'</p>':'')+'<div class="exPills">'+button('lot:'+b.lot,'Участок')+button('locate:'+b.lot,'Маршрут')+(!owner?'':button('designer:'+k,'Настроить','sell')+(b.ready>data.tick?'Сдача '+dt(b.ready):b.next?go('pause','Остановить',k):go('launch',b.opened?'Продолжить':'Открыть за '+fee+' ₭',k,'primary')+go('resell','Продать за '+Math.floor(cost*.75)+' ₭',k)))+'</div>');
    }).join('')+'</div>';
  }
  function bank(){
@@ -1548,15 +1683,15 @@ wear(record.equip);home();
  let selected=0,homePage=0,disposeRoom=()=>{},pendingOp=null;
  const paints=['#44c4d6','#78bb69','#da975a','#a585ff','#ed687f','#ebe0b8'];
  function apartment(){
-  const p=data.me,a=data.civic,obj=p.furniture[selected];
+  const p=premises(),a={catalog:catalogFor()},obj=p.furniture[selected];
   const inventory=p.furniture.map((o,i)=>button('select:'+i,(o.x<0?'＋ ':'● ')+a.catalog[o.kind][0],selected===i?'selected':'')).join('');
-  const store=a.catalog.map(([name,cost,w,h],i)=>go('furnish','<span>'+name+' · '+w+'×'+h+'</span>'+cost+' ₭',i,'exRow')).join('');
-  return '<div id="homeGrid"><div id="roomStage"><canvas id="flatCanvas"></canvas><button id="enterFlat" data-act="walk">Войти в квартиру</button><div class="roomTag">Квартира №'+p.code+'　·　10 × 8</div></div><div id="homeTools"><div class="exPills">'+button('home:0','Вещи',!homePage?'primary':'')+button('home:1','Магазин',homePage?'primary':'')+button('home:2','Отделка',homePage===2?'primary':'')+'</div>'+
-   (homePage===1?store:homePage===2?['Северное сияние','Тёплый лофт','Лавандовый вечер'].map((x,i)=>go('theme',x,i,p.theme===i?'primary':'')).join(''):'<h2>'+a.catalog[obj.kind][0]+'</h2>Перетащи вещь или коснись свободной клетки. Плюсом отмечены вещи на хранении.<div class="exPills">'+button('rotate','Повернуть')+(obj.x>=0?button('pack','Убрать'):'')+'</div><div class="exPills">'+paints.map((c,i)=>button('paint:'+i,'<span style="color:'+c+'">●</span>',i===obj.color?'selected':'')).join('')+'</div><div class="exPills">'+inventory+'</div>')+'</div></div>';
+  const store=a.catalog.map(([name,cost,w,h],i)=>i>=15&&i!==15+workshop?'':go(workshop<0?'furnish':'equip','<span>'+name+' · '+w+'×'+h+'</span>'+cost+' ₭',i,'exRow')).join('');
+  return '<div id="homeGrid"><div id="roomStage"><canvas id="flatCanvas"></canvas>'+(workshop<0?'<button id="enterFlat" data-act="walk">Войти в квартиру</button>':'')+'<div class="roomTag">'+(workshop<0?'Квартира №'+p.code:p.sign)+'　·　10 × 8</div></div><div id="homeTools"><div class="exPills">'+button('home:0','Вещи',!homePage?'primary':'')+button('home:1','Магазин',homePage===1?'primary':'')+button('home:2',workshop<0?'Отделка':'Фасад',homePage===2?'primary':'')+'</div>'+
+   (homePage===1?store:homePage===2?workshop>=0?designPanel():['Северное сияние','Тёплый лофт','Лавандовый вечер'].map((x,i)=>go('theme',x,i,p.theme===i?'primary':'')).join(''):'<h2>'+a.catalog[obj.kind][0]+'</h2>Перетащи вещь или коснись свободной клетки. Плюсом отмечены вещи на хранении.<div class="exPills">'+button('rotate','Повернуть')+(obj.x>=0?button('pack','Убрать'):'')+'</div><div class="exPills">'+paints.map((c,i)=>button('paint:'+i,'<span style="color:'+c+'">●</span>',i===obj.color?'selected':'')).join('')+'</div><div class="exPills">'+inventory+'</div>')+'</div></div>';
  }
  function moveObject(changes){
-  const o={...data.me.furniture[selected],...changes};
-  return sendCivic({verb:'move',target:selected,x:o.x,z:o.z,rotation:o.r,color:o.color});
+  const o={...premises().furniture[selected],...changes};
+  return sendCivic({verb:workshop<0?'move':'arrange',lot:premises().lot||0,item:Math.max(workshop,0),target:selected,x:o.x,z:o.z,rotation:o.r,color:o.color});
  }
  async function sendCivic(payload){
   if(busy)return;
@@ -1564,7 +1699,7 @@ wear(record.equip);home();
   panel.setAttribute('aria-busy','true');
   try{
    data=await reborn.economy({op:'civic',rev:data.me.rev,...payload});
-   if(payload.verb==='furnish'){selected=data.me.furniture.length-1;homePage=0}
+   syncLand(data.civic.plots);if(['furnish','equip'].includes(payload.verb)){selected=premises().furniture.length-1;homePage=0}
    msg=payload.verb==='furnish'?'Куплено · коснись пола для размещения':'Сохранено';
    age=Date.now();
   }catch(e){msg=e.message.includes('object Object')?'Проверь введённые данные':e.message}
@@ -1582,6 +1717,7 @@ wear(record.equip);home();
   const id={fund:'firmAmount',dividend:'firmAmount',invite:'wage',supply:'units',loan:'loanAmount',repay:'loanAmount',save:'savingAmount',withdraw:'savingAmount',deposit:'savingAmount',transfer:'transferAmount'}[verb];
   if(id)c.amount=val(id);
   const prompts={transfer:'Перевести '+c.amount+' ₭ на счёт №'+c.target+'?',loan:'Получить кредит с возвратом '+(c.amount+Math.ceil(c.amount*.05))+' ₭?',quit:'Уйти из компании?',fire:'Завершить договор с №'+target+'?',resell:'Продать здание? Затраты на запуск не возвращаются.',deposit:'Заблокировать '+c.amount+' ₭ на 24 часа?',furnish:'Купить '+data.civic.catalog[target]?.[0]+' за '+data.civic.catalog[target]?.[1]+' ₭?',property:'Купить помещение за '+data.civic.buildings[target]?.[1]+' ₭?'};
+  parcelForm(c,prompts);
   prompts.dissolve='Закрыть компанию и вернуть остаток казны и склада?';
   if(!prompts[verb])return sendCivic(c);
   pendingOp=c;
@@ -1615,6 +1751,10 @@ wear(record.equip);home();
   for(const x of [2.12,4,6,7.88])floor('#131e39',x,1.8,.17,.085,1.85,.1);
   for(let i=0;i<3;i++){floor('#101b36',.02,1.8,2+i*1.25,.1,1.47,1);floor(paints[3+i],.09,1.8,2+i*1.25,.05,.95,.64,1)}
   const dark='#142138',white='#eaf2ff';
+  if(p.lot!==undefined||p.kind!==undefined){
+   for(let z=1;z<8;z++)for(let x=3;x<=6;x++)floor('#375171',x+.5,.003,z+.5,.98,.014,.98);
+   if(p.lot!==undefined){floor(dark,5,.44,2,4,.88,.86);floor(neon,5,.92,2,4.08,.06,.94,3)}
+  }
   p.furniture.forEach((o,id)=>{
    if(o.x<0)return;
    const g=new T.Group();scene.add(g);things.push(g);g.userData.id=id;
@@ -1622,7 +1762,26 @@ wear(record.equip);home();
    g.position.set(o.x+w/2,0,o.z+d/2);g.rotation.y=o.r*Math.PI/2;
    const c=paints[o.color],b=(...v)=>part(g,...v);
    if(id===selected)floor(neon,g.position.x,.014,g.position.z,w-.02,.022,d-.02,3);
-   if(o.kind===0||o.kind===8){
+   if(o.kind>=15){
+    const machine=o.kind-15;
+    if(machine===0){
+     b(c,0,.49,0,.94,.98,.89);b(dark,0,1.33,-.1,.88,.86,.54);b(c,0,1.73,0,.9,.16,.8);
+     for(const x of [-.22,.22]){b(white,x,1.54,.26,.12,.19,.12,2);b('#ffcf89',x,1.18,.27,.25,.27,.25,2)}
+     b(neon,0,1.83,.24,.68,.04,.05,3)
+    }else if(machine===1){
+     b(dark,0,.48,0,1.9,.95,.94);b(c,-.68,1.47,0,.38,1.08,.7);b(c,0,1.95,0,1.73,.26,.71);
+     b(white,.4,1.64,0,.27,.53,.27,2);b(neon,.4,1.06,0,.61,.09,.63,3)
+    }else if(machine===2){
+     b(c,0,.55,0,1.87,1.05,.94);b(dark,0,1.15,0,1.9,.2,.96);
+     for(let i=-1;i<=1;i++){b(white,i*.58,1.49,0,.13,.69,.14,2);b(neon,i*.58,1.74,0,.53,.55,.18,1)}
+    }else if(machine===3){
+     b(dark,0,1.21,0,.93,2.4,.91);for(let n=0;n<9;n++){b(c,0,.24+n*.24,.45,.81,.19,.06);b(neon,.23,.24+n*.24,.5,.21,.045,.02,3)}
+    }else{
+     b(c,0,.52,0,1.95,.89,.97);for(let n=0;n<8;n++)b(white,n*.23-.81,1,0,.15,.15,.91,2).rotation.x=1.57;
+     b('#d69857',0,1.43,0,.78,.72,.74);b(white,0,1.43,0,.14,.74,.76)
+    }
+   }
+else if(o.kind===0||o.kind===8){
     b(c,0,.33,0,w0(),.4,.91);b(c,0,.78,-.356,w0(),.74,.22);
     for(let s of [-1,1])b(c,s*(w0()/2-.1),.59,0,.17,.49,.95);
     for(let i=0;i<w0();i++)b(white,i-(w0()-1)/2,.58,.055,.73,.11,.66);
@@ -1661,7 +1820,7 @@ wear(record.equip);home();
   return {scene,geos,materials,things,sun}
  };
  function drawHome(){
-  const p=data.me,stage=sub('#roomStage');
+  const p=premises(),stage=sub('#roomStage');
   if(!rendererHome){
    rendererHome=new T.WebGLRenderer({antialias:true,alpha:true});
    rendererHome.setPixelRatio(Math.min(2,devicePixelRatio));
@@ -1672,7 +1831,7 @@ wear(record.equip);home();
   cv.id='flatCanvas';sub('#flatCanvas').replaceWith(cv);
   const camera=new T.OrthographicCamera(-8,8,7,-7,.1,80);
   camera.position.set(13,13,16);camera.lookAt(5,.8,4);
-  const {scene,geos,materials,things,sun}=makeApartment(p,data.civic.catalog,selected);
+  const {scene,geos,materials,things,sun}=makeApartment(p,catalogFor(),selected);
   function paint(){
    const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
    const size=Math.max(6.7,7.55*h/w);camera.top=size;camera.bottom=-size;camera.right=size*w/h;camera.left=-camera.right;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.render(scene,camera)
@@ -1696,7 +1855,7 @@ wear(record.equip);home();
    if(drag?.id!==e.pointerId||!drag.hit)return;
    const v=point(e),g=drag.hit;
    drag.x=drag.startX+Math.round(v.x-drag.v.x);drag.z=drag.startZ+Math.round(v.z-drag.v.z);
-   const o=p.furniture[selected];let [, ,w,d]=data.civic.catalog[o.kind];if(o.r%2)[w,d]=[d,w];
+   const o=p.furniture[selected];let [, ,w,d]=catalogFor()[o.kind];if(o.r%2)[w,d]=[d,w];
    drag.x=Math.max(0,Math.min(10-w,drag.x));drag.z=Math.max(0,Math.min(8-d,drag.z));
    g.position.set(drag.x+w/2,.15,drag.z+d/2);paint()
   };
@@ -1715,22 +1874,22 @@ wear(record.equip);home();
  function counter(){
   if(!inside||inside.site<0)return '';
   const i=inside.site,a=data.civic,[name,cost]=a.services[i],end=data.me.boost?.[i]||0;
-  return '<h2>'+district[i][0]+' · '+name+'</h2><p>За '+cost+' ₭ завод выпускает на 1 ед. больше при каждом производстве товара «'+data.items[i]+'» в течение 12 циклов. Предприятие тратит одну единицу сырья и получает оплату.</p>'+
+  return '<h2>'+inside.title+' · '+name+'</h2><p>За '+cost+' ₭ завод выпускает на 1 ед. больше при каждом производстве товара «'+data.items[i]+'» в течение 12 циклов. Предприятие тратит одну единицу сырья и получает оплату.</p>'+
     (end>data.tick?'<p>Услуга действует до '+dt(end)+'</p>':'')+
-    (a.shops[i].map(s=>'<div class="exRow">'+s.name+(s.active&&s.ready?(end>data.tick?'Открыто':button('orderService:'+s.code,'Заказать · '+cost+' ₭','primary')):s.active?'Нет сырья':'Закрыто')+'</div>').join('')||'<p>Пока нет компаний. Здесь можно открыть своё дело.</p>')+
+    (a.shops[i].filter(s=>String(s.code)===inside.owner).map(s=>'<div class="exRow">'+s.name+(s.active&&s.ready?(end>data.tick?'Открыто':button('orderService:'+s.code,'Заказать · '+cost+' ₭','primary')):s.active?'Нет сырья':'Закрыто')+'</div>').join('')||'<p>Пока нет компаний. Здесь можно открыть своё дело.</p>')+
     button('tab:6','Здания и поставки','sell')+button('tab:5','Компании и вакансии')
  }
  function render(){
   disposeRoom();pendingOp=null;
   const scroll=sub('.exBody')?.scrollTop||0;
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>2.2</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>2.3</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
-   '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter][tab]():'Загрузка рынка…')+'</div>';
+   '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
    sub('.exBody').insertAdjacentHTML('beforeend',automation());
    sub('#exreserve').min=0;sub('#exreserve').setAttribute('aria-label','Оставить на складе');
   }
-  if(data&&tab===8)drawHome();
+  if(data&&(tab===8||tab===10))drawHome();
   const active=sub('.exTabs .primary');if(active)active.parentElement.scrollLeft=active.offsetLeft-active.parentElement.clientWidth/2;
   sub('#exMsg').textContent=msg;sub('.exBody').scrollTop=scroll;total();timer();
  }
@@ -1746,7 +1905,7 @@ wear(record.equip);home();
     reported=true;report=data.report;
     if(report?.cycles&&!panel.open&&mode==='city')notify('Завод · '+report.cycles+' циклов · продажи '+report.sales+' ₭ · отчёт на бирже');
    }
-   age=Date.now();build(data.project);
+   syncLand(data.civic.plots);age=Date.now();build(data.project);
    if(!price)price=data.prices[item];
    if(!quiet)msg=({auto:'Автопродажа включена',stop:'Автопродажа отключена',report:'Счёт загружен',plan:'План принят',upgrade:'Линия запущена',project:'Дрон доставлен',cancel:'Заявка отменена',view:'Данные обновлены'})[op]||'Исполнено '+data.filled+' шт. · остаток смотри на складе';
    if(panel.open&&(!quiet||!panel.contains(document.activeElement)||document.activeElement.tagName!=='INPUT'))render();
@@ -1754,8 +1913,9 @@ wear(record.equip);home();
   finally{age=Date.now();busy=false;panel.removeAttribute('aria-busy')}
  }
  function open(n){
-  release();tab=n;draft=null;msg='';render();panel.showModal();send();
+  release();workshop=-1;selected=0;homePage=0;tab=n;draft=null;msg='';render();panel.showModal();send();
  }
+ panel.onchange=e=>{if(e.target.id==='lotPicker'){chosenLot=Number(e.target.value);render()}};
  panel.oninput=e=>{
   if(e.target.id==='exprice')price=Number(e.target.value);
   if(e.target.id==='exqty')qty=Number(e.target.value);
@@ -1771,21 +1931,22 @@ wear(record.equip);home();
    panel.close();release();emit({type:'apartment'});return
   }
   if(op==='orderService'&&inside?.site>=0&&!busy){
-   const c={verb:'service',target:i,item:inside.site};
+   const c={verb:'service',target:i,item:inside.site,lot:inside.lot};
    pendingOp=c;sub('#exMsg').textContent='Заказать услугу за '+data.civic.services[c.item][1]+' ₭? ';
    sub('#exMsg').insertAdjacentHTML('beforeend',button('yes','Да','primary')+button('no','Отмена'));return
   }
   if(busy)return;
   msg='';
+  if(['lot','locate','designer','saveDesign'].includes(op))return lotAction(op,i);
   if(op==='yes'&&pendingOp){const c=pendingOp;pendingOp=null;return sendCivic(c)}
   if(op==='no'){pendingOp=null;return render()}
   if(op.startsWith('op-'))return civicAction(op.slice(3),i);
   if(op==='home'){homePage=i;return render()}
   if(op==='select'){selected=i;return render()}
   if(op==='paint')return moveObject({color:i});
-  if(op==='rotate')return moveObject({r:(data.me.furniture[selected].r+1)%4});
+  if(op==='rotate')return moveObject({r:(premises().furniture[selected].r+1)%4});
   if(op==='pack')return moveObject({x:-1,z:0});
-  if(op==='tab'){tab=i;sub('.exBody').scrollTop=0}
+  if(op==='tab'){workshop=-1;selected=0;homePage=0;tab=i;sub('.exBody').scrollTop=0}
   else if(op==='item'||op==='trade'){item=i;price=data.prices[i];reserve=data.me.auto[i]?.reserve??10;tab=0}
   else if(op==='autoSale'){
    const minimum=Number(sub('#exMin').value);

@@ -1,6 +1,7 @@
 """Property, employment, banking and home state in the shared economy transaction."""
 import re
 from fastapi import HTTPException
+from webapp import parcels
 
 # name, purchase, floor footprint x/z
 FURNITURE = [
@@ -101,6 +102,9 @@ def tick(w, note):
     for f in w.get("companies",{}).values():
         roles = {j["role"] for j in f["team"].values() if j["end"]}
         for key,b in f["sites"].items():
+            if b.get("ready")==t:
+                b["status"]="Помещение свободно"
+                ledger(f,t,"Строительство завершено · "+b["sign"])
             if not b["next"] or b["next"] > t:
                 continue
             b["next"] = t+12
@@ -110,7 +114,7 @@ def tick(w, note):
                 continue
             f["stock"][item] -= qty
             # One bonus per occupied profession. Municipal orders are a currency source.
-            pct = 100+15*len(roles)+(20 if w["event"] == item+1 else 0)
+            pct = 100+15*len(roles)+(20 if w["event"] == item+1 else 0)+parcels.bonus(b,item)
             gross = income*pct//100
             f["cash"] += gross
             b["earned"] += gross
@@ -130,6 +134,7 @@ def tick(w, note):
 
 
 def act(w,uid,c,note):
+    parcels.migrate(w)
     p = w["accounts"][uid]
     code,t,verb,key,n = p["code"],w["tick"],c.verb,str(c.target),c.amount
     firms = w["companies"]
@@ -140,6 +145,7 @@ def act(w,uid,c,note):
         company = firms.get(key)
         i = c.item
         site = company and company["sites"].get(str(i))
+        require(site and site["lot"]==c.lot,"Проверь адрес предприятия")
         require(site and site["next"] and company["stock"][i] > 0, "Предприятие сейчас не принимает заказы")
         require(p.get("boost",{}).get(str(i),0)<=t,"Услуга уже активна")
         name,price = SERVICES[i]
@@ -238,12 +244,14 @@ def act(w,uid,c,note):
         note(w,other,"Договор закрыт · "+f["name"])
     else:
         require(owner,"Только директор")
-        if verb in ("publish","unlist"):
+        if verb in ("claim","releaseplot","construct","design","rush","equip","arrange"):
+            parcels.manage(w,f,c,SITES,FURNITURE+parcels.MACHINES,debit,ledger)
+        elif verb in ("publish","unlist"):
             require(n<=500,"Оклад от 1 до 500 ₭")
             f["vacancy"] = dict(wage=n,role=c.role) if verb=="publish" else None
             f["applicants"] = []
         elif verb == "dissolve":
-            require(not (f["team"] or f["sites"] or f["loan"]),
+            require(not (f["team"] or f["sites"] or f["loan"] or code in w["plots"].values()),
                     "Сначала закрой договоры, погаси кредит и продай здания")
             for person in w["accounts"].values():
                 if person.get("offers",{}).pop(code,None):
@@ -280,18 +288,16 @@ def act(w,uid,c,note):
             p["goods"][c.item]-=n
             f["stock"][c.item]+=n
             ledger(f,t,f"Поставка на склад · №{c.item+1} × {n}")
-        elif verb in ("property","launch","resell","pause"):
+        elif verb in ("launch","resell","pause"):
             require(c.target<len(SITES),"Нет такого здания")
             name,cost,start,*_ = SITES[c.target]
             b = f["sites"].get(key)
-            if verb=="property":
-                require(not b,"Здание уже куплено")
-                debit(f,cost)
-                f["sites"][key]=dict(next=0,earned=0,opened=False,status="Помещение свободно")
-                ledger(f,t,f"{name} · покупка −{cost} ₭")
-            elif verb=="resell":
+            require(b and b["ready"]<=t,"Стройка ещё не завершена")
+            if verb=="resell":
                 require(b and not f["loan"] and not b["next"],"Останови работу и погаси кредит")
+                w["land_capacity"]=len(parcels.directory(w))
                 del f["sites"][key]
+                del w["plots"][str(b["lot"])]
                 f["cash"]+=cost*3//4
                 ledger(f,t,f"{name} · продажа +{cost*3//4} ₭")
             elif verb=="pause":
@@ -340,5 +346,6 @@ def view(w,p):
                    ready=v["stock"][i]>0) for k,v in firms.items() if str(i) in v["sites"]]
              for i in range(len(SITES))]
     return dict(company=f, roles=ROLES, catalog=FURNITURE, buildings=SITES, jobs=jobs,
+                plots=parcels.directory(w), machines=parcels.MACHINES,
                 shops=shops, services=SERVICES,
                 names={k:v["name"] for k,v in firms.items()},outgoing=outgoing)

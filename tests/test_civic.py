@@ -55,7 +55,7 @@ class CivicTests(unittest.TestCase):
     def test_no_access_to_company_cash(self):
         f = self.hire()
         for u in ["bob","chris"]:
-            for verb in ["dividend","property","fire","loan","dissolve"]:
+            for verb in ["dividend","claim","construct","fire","loan","dissolve"]:
                 with self.assertRaises(HTTPException):
                     self.cmd(verb,u)
         self.assertEqual(f["cash"],88)
@@ -68,7 +68,9 @@ class CivicTests(unittest.TestCase):
     def test_site_production_loan_and_sale(self):
         self.cmd("found",title="Delta")
         self.cmd("fund",amount=100)
-        self.cmd("property")
+        self.cmd("claim")
+        self.cmd("construct")
+        e.advance(self.w,1)
         self.cmd("launch")
         self.cmd("supply",amount=3,item=0)
         self.cmd("loan",amount=70)
@@ -76,14 +78,14 @@ class CivicTests(unittest.TestCase):
         self.assertEqual(f["loan"]["due"],74)
         with self.assertRaises(HTTPException):
             self.cmd("dividend")
-        e.advance(self.w,288)
+        e.advance(self.w,289)
         self.assertEqual(f["stock"][0],0)
         self.assertIsNone(f["loan"])
-        self.assertEqual(f["sites"]["0"]["earned"],32)
-        self.assertEqual(f["cash"],48)
+        self.assertEqual(f["sites"]["0"]["earned"],33)
+        self.assertEqual(f["cash"],49)
         self.cmd("pause")
         self.cmd("resell")
-        self.assertEqual(f["cash"],153)
+        self.assertEqual(f["cash"],154)
 
     def test_transfer_savings_and_deposit(self):
         self.cmd("transfer",target=10002,amount=50)

@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from database.base import async_session
 from database.models import CityEconomy
 from webapp.deps import current_user_id, require_user
-from webapp import civic
+from webapp import civic, parcels
 
 router = APIRouter(prefix="/api/city")
 PERIOD = 300
@@ -42,6 +42,9 @@ class Command(BaseModel):
     z: int = Field(default=0, ge=0, le=7)
     rotation: int = Field(default=0, ge=0, le=3)
     color: int = Field(default=0, ge=0, le=5)
+    neon: int = Field(default=0, ge=0, le=5)
+    theme: int = Field(default=0, ge=0, le=2)
+    lot: int = Field(default=0, ge=0, le=999999)
     rev: int = -1
     item: int = Field(default=0, ge=0, le=4)
     qty: int = Field(default=1, ge=1, le=500)
@@ -292,7 +295,7 @@ async def transact(user=None, command=None):
             payload = await db.scalar(select(CityEconomy.payload).where(CityEconomy.id == 1))
             if payload:
                 cached = json.loads(payload)
-                if cached["tick"] >= int(time.time())//PERIOD and "code" in cached["accounts"].get(str(user),{}):
+                if "plots" in cached and cached["tick"] >= int(time.time())//PERIOD and "code" in cached["accounts"].get(str(user),{}):
                     return snapshot(cached, str(user))
         await db.execute(update(CityEconomy).where(CityEconomy.id == 1)
                          .values(id=1))
@@ -302,12 +305,13 @@ async def transact(user=None, command=None):
             row = CityEconomy(id=1, payload=json.dumps(world(now)))
             db.add(row)
         w = json.loads(row.payload)
+        migrated=parcels.migrate(w)
         before = w["tick"]
         advance(w, min(now, before+288))
         if w["tick"] < now:
             row.payload = json.dumps(w, ensure_ascii=False)
             return None
-        result = True
+        result = dict(plots=parcels.directory(w))
         if user is not None:
             uid = str(user)
             fresh = uid not in w["accounts"]
@@ -329,7 +333,7 @@ async def transact(user=None, command=None):
                 p["seen"] = dict(tick=w["tick"], made=p["made"][:], sales=p["sales"], spent=p["spent"])
             if fresh or migration or command.op != "view":
                 before = -1
-        if before != w["tick"]:
+        if migrated or before != w["tick"]:
             row.payload = json.dumps(w, ensure_ascii=False)
         return result
 
@@ -342,7 +346,9 @@ async def run(user=None, command=None):
             # Concurrent initial creation: retry once against the committed row.
             result = await transact(user, command)
         if result is not None:
-            return result
+            from webapp.city import publish_plots
+            publish_plots(result["civic"]["plots"] if user is not None else result["plots"])
+            return result if user is not None else True
         await asyncio.sleep(.05)
 
 
@@ -350,7 +356,7 @@ async def run(user=None, command=None):
 async def terminal(command: Command, user: int = Depends(current_user_id)):
     if command.op=="civic" and command.verb=="service":
         from webapp.city import players
-        check(players.get(user,{}).get("room")=="site:"+str(command.item),"Войди в нужное здание")
+        check(players.get(user,{}).get("room")==f"site:{command.lot}:{command.target}:{command.item}","Войди в нужное здание")
     return await run(user, command)
 
 

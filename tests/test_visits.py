@@ -55,10 +55,15 @@ class Visits(unittest.TestCase):
     def test_site_proximity(self):
         city.action(self.guest,dict(type="site",target=0),103)
         self.assertEqual(self.guest["place"],"city")
-        for i,(x,z) in enumerate(city.DOORS):
+        from webapp.parcels import CENTRE
+        sites=[dict(id=i,x=x,z=z,owner="10002",kind=i,building=False) for i,(x,z) in enumerate(CENTRE[:5])]
+        ctx=patch.object(city,"plots",sites)
+        ctx.start()
+        self.addCleanup(ctx.stop)
+        for i,(x,z) in enumerate(CENTRE[:5]):
             self.guest.update(x=x,z=z)
             city.action(self.guest,dict(type="site",target=i),105)
-            self.assertEqual(self.guest["place"],"site:"+str(i))
+            self.assertEqual(self.guest["place"],f"site:{i}:10002:{i}")
             city.action(self.guest,dict(type="outside"),106)
 
     def test_service_paid_to_business_and_expires(self):
@@ -70,7 +75,9 @@ class Visits(unittest.TestCase):
             e.apply(w,uid,e.Command(op="civic",verb=verb,rev=w["accounts"][uid]["rev"],**kwargs))
         cmd("a","found",title="Кафе")
         cmd("a","fund",amount=100)
-        cmd("a","property")
+        cmd("a","claim")
+        cmd("a","construct")
+        e.advance(w,2)
         cmd("a","launch")
         cmd("a","supply",amount=3)
         cmd("b","service",target=10001)
@@ -80,6 +87,7 @@ class Visits(unittest.TestCase):
         self.assertEqual(p["cash"],491)
         with self.assertRaises(HTTPException):
             cmd("b","service",target=10001)
-        p["plan"]=[0]
-        e.advance(w,14)
-        self.assertEqual(p["made"][0],12*7+6)
+        before=p["made"][0]
+        e.apply(w,"b",e.Command(op="plan",rev=p["rev"],plan=[0]))
+        e.advance(w,15)
+        self.assertEqual(p["made"][0]-before,12*7+6)

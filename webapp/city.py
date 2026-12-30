@@ -19,7 +19,36 @@ last_tick = 0.0
 last_party = 0.0
 muted = set()
 chat_off = False
-DOORS = [(46,27),(-46,27),(-46,7),(46,-13),(46,7)]
+plots = []
+plot_version = 0
+
+
+def site_key(lot):
+    return f"site:{lot['id']}:{lot['owner']}:{lot['kind']}"
+
+
+def workplace(lot):
+    from webapp.civic import FURNITURE
+    from webapp.parcels import MACHINES
+    return dict(**lot,catalog=FURNITURE+MACHINES)
+
+
+def publish_plots(updated):
+    global plots, plot_version
+    if updated == plots:
+        return
+    plots = updated
+    plot_version += 1
+    for p in players.values():
+        room=p.get("room") or ""
+        if not room.startswith("site:"):
+            continue
+        index=int(room.split(":")[1])
+        if index>=len(plots) or site_key(plots[index])!=room or plots[index].get("building"):
+            leave_space(p)
+            notice(p,"Здание больше недоступно")
+        else:
+            p["layout"]=workplace(plots[index])
 
 
 def notice(p, s):
@@ -31,8 +60,8 @@ def leave_space(p):
     if not room:
         return
     p.update(room=None,place="city",x=p["street"][0],z=p["street"][1],y=0)
+    p.pop("layout",None)
     if room == "flat:"+str(p["id"]):
-        p.pop("layout",None)
         for guest in players.values():
             guest.get("invites",{}).pop(p["id"],None)
             if guest.get("room")==room:
@@ -58,11 +87,14 @@ def space_action(p, m, now):
     target=m.get("target")
     if type(target) is not int:
         return
-    if op=="site" and not room and p["place"]=="city" and 0<=target<len(DOORS):
-        x,z=DOORS[target]
+    if op=="site" and not room and p["place"]=="city" and 0<=target<len(plots):
+        lot=plots[target]
+        x,z=lot["x"],lot["z"]
+        if lot["kind"]<0 or lot["building"]:
+            return notice(p,"Здесь пока нет готового здания")
         if math.hypot(p["x"]-x,p["z"]-z)>5:
             return notice(p,"Подойди к входу")
-        return enter_space(p,"site:"+str(target))
+        return enter_space(p,site_key(lot),workplace(lot))
     other=next((v for v in players.values() if v["id"]==target),None)
     if not other or other is p:
         return notice(p,"Игрок недоступен")
@@ -263,7 +295,8 @@ def action(p, m, now):
                 p["queue"].append(dict(type="inside",room=p["room"],layout=p.get("layout")))
             return
         r = 19 if p["team"] else 82
-        p.update(x=clipped(m.get("x"),-r,r), z=clipped(m.get("z"),-r,r),
+        east = r if p["team"] or not plots else max(r,plots[-1]["x"]+9)
+        p.update(x=clipped(m.get("x"),-r,east), z=clipped(m.get("z"),-r,r),
                  y=clipped(m.get("y"),0,4), a=clipped(m.get("a"),-1e5,1e5),
                  color=color(m.get("color")), hat=color(m.get("hat")))
         if not p["team"] and not p.get("room") and m.get("place") in ("city","arena","shop","lab","music","chance"):
@@ -429,6 +462,9 @@ async def city_sync(request: Request, user_id: int = Depends(current_user_id)):
     data = list(p["queue"])
     p["queue"].clear()
     invites=[v["id"] for v in players.values() if p.get("invites",{}).get(v["id"],0)>now]
+    if p.get("plots")!=plot_version:
+        data.append(dict(type="plots",version=plot_version,plots=plots))
+        p["plots"]=plot_version
     data.append(dict(type="world",roster=roster,raid=raid,b=battle if p["team"] else None,
                      room=p.get("room"),invites=invites))
     return data
