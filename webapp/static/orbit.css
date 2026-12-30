@@ -1,0 +1,43 @@
+#orbitOpen,#pilotHud,#pilotAction,#skipLaunch{position:absolute;z-index:18;pointer-events:auto;font:800 12px system-ui;color:#ecf7ff;background:#111b34ee;border:1px solid #82ceff56;border-radius:13px;padding:10px 14px;touch-action:manipulation}
+#orbitOpen{right:12px;top:20%;color:#9fffe0}
+#pilotHud{top:18%;left:50%;transform:translateX(-50%);max-width:48%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pilotAction,#skipLaunch{bottom:22%;left:50%;transform:translateX(-50%);background:#90ffe1;color:#0a1c30}
+#pilotAction{bottom:max(106px,21%)}
+#orbitMenu{margin:auto;position:fixed;inset:0;box-sizing:border-box;width:min(820px,96vw);height:min(640px,95dvh);max-height:96dvh;background:radial-gradient(ellipse at 86% 0%,#243857,#0c1428 65%);color:#eaf4ff;border:1px solid #6b95b96b;border-radius:20px;box-shadow:0 12px 80px #040617bd;padding:14px;overflow:hidden;font:500 14px/1.45 system-ui;text-align:left}
+#orbitMenu[open]{display:flex;flex-direction:column;gap:8px}
+#orbitMenu::backdrop{background:#020815bd}
+#orbitMenu :is(button,input){padding:10px 14px;border:1px solid #93c2ff30;border-radius:11px;background:#1a2e49;color:white;font:700 13px system-ui;min-height:36px;cursor:pointer;touch-action:manipulation}
+#orbitMenu button:hover{border-color:#adffe2}
+#orbitMenu button.hot{color:#052a30;background:#89ffe2}
+#orbitMenu button:disabled{opacity:.55}
+#orbitMenu .row,#orbTabs{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#orbitMenu .row{justify-content:space-between}
+#orbTabs{flex-wrap:nowrap;overflow:auto;flex-shrink:0;scrollbar-width:none}
+#orbTabs button{flex:1;white-space:nowrap}
+#orbitMenu{pointer-events:auto}
+#orbitMenu b{font-weight:850;font-size:16px;background:none;height:auto;display:inline}
+#orbitMenu details{margin-top:12px;color:#99eeda}
+#orbitMenu summary{cursor:pointer}
+#cityUI #pilotAction{bottom:65px;background:#95ffe0;color:#072d36}
+#cityUI #pilotHud{background:#0b1528dd;color:#ffde9a}
+body.spaceCity #cityUI #pilotAction{bottom:12px}
+body.spaceCity #cityUI #pilotHud{top:12px}
+@media(max-width:720px){body.spaceCity #cityUI #pilotHud{top:20%}}
+#orbitMenu .tag{font-weight:850;color:#91ffe7;letter-spacing:1.6px;font-size:11px}
+#orbContent{overflow:auto;touch-action:pan-y;scrollbar-width:thin;min-height:0;flex:1}
+#orbContent *{touch-action:pan-y}
+#orbContent p{margin:5px 0 10px;color:#bfcee2}
+#orbContent .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:9px}
+#orbContent .tile{background:linear-gradient(120deg,#203756b0,#141f36);padding:14px;border:1px solid #7192b838;border-radius:15px;overflow-wrap:anywhere}
+#orbContent .banner{padding:16px;margin-bottom:10px;background:linear-gradient(112deg,#105264,#1d304b);border-radius:16px}
+#orbContent .planet{width:53px;height:53px;border-radius:50%;background:radial-gradient(circle at 30% 28%,#fff,var(--p) 20%,#121a33 77%);box-shadow:0 0 26px var(--p);margin:7px}
+#orbContent canvas{width:100%;height:auto;background:#050d1c;border-radius:13px;pointer-events:none}
+#orbContent input{user-select:text;max-width:120px}
+#orbStatus{color:#ffdc95;font:650 13px system-ui}
+#orbStatus:empty{display:none}
+#cityUI #helm{position:absolute;inset:0;pointer-events:auto;touch-action:none;z-index:16;text-align:center;padding:14px}
+#helm span{display:inline-block;background:#081734ce;color:#b9ffed;border:1px solid #609fc4aa;padding:8px 18px;font:700 13px system-ui;border-radius:20px;pointer-events:none}
+#cityUI #skipLaunch{bottom:12px;left:auto;right:12px;transform:none;z-index:20}
+body.spaceCity :is(#funds,#radar,#trail,#mobility,#guide,#call,#spaceBar,#teamBtn,#brand,#guestBtn),body.launching :is(#mobilePad,#social,#feed,#orbitOpen,#pilotHud,#pilotAction,#toast),body:has(#chart:not([hidden])) :is(#orbitOpen,#pilotHud,#pilotAction){display:none!important}
+@media(max-height:500px){#orbitMenu{padding:9px;font-size:12px;gap:4px}#orbitMenu :is(button,input){padding:7px 10px}#orbitOpen{top:17%;font-size:11px;padding:8px}#pilotHud{top:18%;font-size:11px;padding:7px}#pilotAction{bottom:27%;padding:7px}}
+@media(max-width:540px){#orbitOpen{top:24%}#pilotHud{top:31%;max-width:86%}#orbitMenu b{font-size:14px}#pilotAction{bottom:37%}}

@@ -497,7 +497,7 @@ function syncLand(list){
   places[8+l.id]=[plotTitle(l),l.x,l.z,l.kind<0?'#99ffc1':parcelInk[l.neon]];
   if(l.kind>=0){
    solids.push({plot:l.id,x:l.x,z:l.z-7,w:12,d:10,h:16});
-   if(mode==='city'&&!inside&&Math.abs(pos.x-l.x)<6.5&&Math.abs(pos.z-l.z+7)<5.5)pos.z=l.z;
+   if(mode==='city'&&!inside&&!orbit.space()&&Math.abs(pos.x-l.x)<6.5&&Math.abs(pos.z-l.z+7)<5.5)pos.z=l.z;
   }
   lotModels.set(l.id,{key:JSON.stringify(l),g:drawPlot(l)})
  }
@@ -653,6 +653,14 @@ function trail(){let el=$('#trail');el.innerHTML='<strong>Маршрут</strong
 // Street navigation. Build a clearance grid once per change of building footprints.
 let pathGrid,navLine=[],navStamp=0,navTarget=-1,mapFilter='all',radarTime=0;
 function streetGrid(){
+ if(orbit.space()){
+  const w=157,h=157,blocked=new Uint8Array(w*h),{walls}=orbit.district();
+  for(let i=0;i<w*h;i++){
+   const x=i%w-78,z=Math.floor(i/w)-78;
+   if(Math.max(Math.abs(x),Math.abs(z))>39||walls.some(b=>Math.abs(x-b.x)<b.r+.3&&Math.abs(z-b.z)<b.r+.3))blocked[i]=1
+  }
+  return {w,h,blocked}
+ }
  const w=eastLimit+79,h=156,blocked=new Uint8Array(w*h);
  for(const b of solids){
   for(let z=Math.max(0,Math.floor(b.z-b.d/2+77.45));z<=Math.min(h-1,Math.ceil(b.z+b.d/2+78.55));z++)
@@ -698,14 +706,15 @@ function directions(tx,tz){
 const guide=$('#guide');
 guide.onclick=()=>{focus=-1;navLine=[];trail()};
 function navigation(u){
- const dest=race>=0?['Забег',...course[race]]:places[focus];
- targetFlag.visible=!!dest;guide.hidden=!dest||!chart.hidden||riding;
+ const shipment=orbit.destination();
+ const dest=race>=0?['Забег',...course[race]]:shipment?[shipment.name,shipment.x,shipment.z]:places[focus];
+ targetFlag.visible=!!dest;guide.hidden=!!shipment||!dest||!chart.hidden||riding;
  if(!dest){navLine=[];navTarget=-1;return}
  const [name,x,z]=dest,key=x+','+z;
  if(key!==navTarget||u>=navStamp||!pathGrid){
   navLine=directions(x,z);navTarget=key;navStamp=u+.55
  }
- if(Math.hypot(x-pos.x,z-pos.z)<3&&race<0){focus=-1;trail();guide.hidden=true;return}
+ if(Math.hypot(x-pos.x,z-pos.z)<3&&race<0){targetFlag.visible=false;if(!shipment)focus=-1;trail();guide.hidden=true;return}
  let pts=[[pos.x,pos.z],...navLine.slice(1)];
  while(pts.length>2&&Math.hypot(pts[1][0]-pos.x,pts[1][1]-pos.z)<1.15)pts.splice(1,1);
  let length=0,j=0;
@@ -721,7 +730,7 @@ function navigation(u){
  }
  for(;j<posts.length;j++)posts[j].visible=false;
  guide.querySelector('span').textContent=name+' · '+Math.ceil(length)+' м';
- const next=pts[1]||[x,z];guide.querySelector('svg').style.transform='rotate('+(Math.atan2(next[0]-pos.x,pos.z-next[1])+az)+'rad)'
+ const next=pts[1]||[x,z];if(shipment)orbit.point(next,az,length);guide.querySelector('svg').style.transform='rotate('+(Math.atan2(next[0]-pos.x,pos.z-next[1])+az)+'rad)'
 }
 function mapSize(big,n){return big?[n/Math.max(90,(eastLimit+102)/2),Math.max(0,(eastLimit-78)/2),0]:[n/41,pos.x,pos.z]}
 function listed(i){
@@ -1020,7 +1029,7 @@ onkeydown=e=>{
 if(mode==='arena'){if(coop&&squadBattle?.pause&&e.code!=='Escape')return;if(e.code==='Escape'&&(!q||coop))backTown();else arenaKey(e);return}
 if(e.code==='Escape'){if(inside){emit({type:'outside'});return}if(riding)return cityEvent(5);if(mode!=='city')exitRoom();else if(!chart.hidden)closeChart();else release();return}
 if(mode==='music'&&!e.repeat&&/^Digit[1-4]$/.test(e.code))tap(+e.code.slice(-1)-1);if(mode!=='city')return;
-if(e.code==='KeyM'&&!e.repeat)toggleMap();if(!chart.hidden)return;
+if(e.code==='KeyM'&&!e.repeat&&!orbit.space())toggleMap();if(!chart.hidden)return;
 if(e.code==='KeyE'&&!e.repeat&&near>=0){visit(near);return}
 if(e.code==='Space')e.preventDefault();keys[e.code]=1};
 canvas.onpointerdown=e=>{if(mode==='arena')return arenaDown(e);if(mode!=='city'||!chart.hidden)return;ac??=new AudioContext();ac.resume();if(e.pointerType!=='mouse')return;lock();holdMouse=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
@@ -1028,7 +1037,7 @@ canvas.onpointermove=e=>{if(mode==='arena'){if(drag!=null){angle+=(e.clientX-dra
 if(!holdMouse||document.pointerLockElement||mode!=='city')return;az-=(e.clientX-holdMouse[0])*.005;tilt=clamp(tilt+(e.clientY-holdMouse[1])*.004,-.08,.96);holdMouse=[e.clientX,e.clientY]};
 canvas.onpointerup=canvas.onpointercancel=()=>{holdMouse=drag=null};
 onmousemove=e=>{if(mode==='arena')arenaMove(e);else if(mode==='city'&&document.pointerLockElement){az-=e.movementX*.003;tilt=clamp(tilt+e.movementY*.003,-.08,.96)}};
-function cityLoop(dt){if(performance.now()>toastUntil)$('#toast').hidden=true;if(inside)indoorsFrame(dt);else if(mode==='city')townFrame(dt);else roomFrame(dt);composer.render()}
+function cityLoop(dt){if(performance.now()>toastUntil)$('#toast').hidden=true;if(inside)indoorsFrame(dt);else if(mode==='city'){if(!orbit.soaring(dt)){if(orbit.space())walkColony(dt);else townFrame(dt)}}else roomFrame(dt);composer.render()}
 
 // Клиент общего города
 const multiplayer=true,remotes=new Map,netObjects=new Map,channel=$('#channel'),login=$('#login'),lines=$('#lines');
@@ -1198,8 +1207,8 @@ batch(root);let c=document.createElement('canvas');c.width=512;c.height=100;let 
 g.position.set(p.x,p.y,p.z);return {g,arm,feet,color:p.color,hat:p.hat,to:new V(),data:p}}
 function purge(){for(let r of remotes.values())clearModel(r.g);remotes.clear()}
 function avatars(){let ids=new Set;
-for(let p of roster){if(p.id===myId||!(coop?p.team:mode==='city'&&p.place===(inside?.key||'city')))continue;
-ids.add(p.id);let r=remotes.get(p.id);if(!r||p.color!==r.color||p.hat!==r.hat){if(r)clearModel(r.g);r=remote(p);remotes.set(p.id,r)}(coop?scene:inside?.world||city).add(r.g);transit.remote(r.g,p.board&&!inside&&!coop);r.to.set(p.x,p.y,p.z);r.data=p}
+for(let p of roster){if(p.id===myId||!(coop?p.team:mode==='city'&&p.place===(inside?.key||orbit.place())))continue;
+ids.add(p.id);let r=remotes.get(p.id);if(!r||p.color!==r.color||p.hat!==r.hat){if(r)clearModel(r.g);r=remote(p);remotes.set(p.id,r)}(coop?scene:inside?.world||orbit.scene()).add(r.g);transit.remote(r.g,p.board&&!inside&&!coop);orbit.cargo(r.g,p.cargo&&!coop&&!inside);r.to.set(p.x,p.y,p.z);r.data=p}
 for(let [id,r] of remotes)if(!ids.has(id)){clearModel(r.g);remotes.delete(id)}}
 function syncFrame(dt){
 for(let {g,feet,to,arm,data:p} of remotes.values()){let walking=g.position.distanceTo(to)>.054;g.position.lerp(to,1-Math.exp(-dt*17));g.rotation.y=p.a;feet[0].rotation.x=walking?.69*S(clock*12):0;feet[1].rotation.x=-feet[0].rotation.x;arm.rotation.z=p.wave?2.54+.36*S(clock*11):.13;arm.rotation.x=p.team?-1.35:0;g.scale.y=p.team&&!p.life?.43:1}
@@ -1246,7 +1255,7 @@ let waiting=b.pause&&!q;$('#waiting').hidden=!waiting;if(waiting){release();$('#
 if(!life&&!b.pause)msg('Наблюдение • отряд продолжает бой',1)}
 if(multiplayer){
 login.hidden=false;$('#joinTeam').hidden=false;connect();
-setInterval(()=>{if(!secret||netQueue.length>8)return;emit({type:'move',room:inside?.key||null,place:transit.flying()?'flight':mode,x:+pos.x.toFixed(2),y:+pos.y.toFixed(2),z:+pos.z.toFixed(2),board:transit.active(),a:+hero.rotation.y.toFixed(3),color:P.hood,hat:P.cap})},120)}
+setInterval(()=>{if(!secret||netQueue.length>8)return;emit({type:'move',room:inside?.key||null,place:transit.flying()?'flight':mode==='city'?orbit.place():mode,x:+pos.x.toFixed(2),y:+pos.y.toFixed(2),z:+pos.z.toFixed(2),board:transit.active(),a:+hero.rotation.y.toFixed(3),color:P.hood,hat:P.cap})},120)}
 document.addEventListener('keydown',e=>{if(visitors.open){e.stopImmediatePropagation();return}if(!login.hidden){e.stopImmediatePropagation();return}
 if(!channel.hidden){if(e.code==='Escape')toggleChat(false);e.stopImmediatePropagation();return}
 if(multiplayer&&secret&&!q&&(mode==='city'||coop)&&e.code==='KeyT'&&!e.repeat){e.preventDefault();toggleChat(true);e.stopImmediatePropagation()}},true);
@@ -2009,7 +2018,7 @@ else if(o.kind===0||o.kind===8){
   const scroll=sub('.exBody')?.scrollTop||0;
   panel.dataset.view=tab;
   if(tab===11&&msg==='Данные обновлены')msg='';
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.0</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.1</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+button('tab:11','Обзор',tab===11?'primary':'')+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
    '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment,overview][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
@@ -2029,7 +2038,7 @@ else if(o.kind===0||o.kind===8){
    if(op==='view'&&!reported)op='report';
    data=await reborn.economy(op==='view'||op==='report'?{op}:{op,rev:data.me.rev,item,price:op==='buy'||op==='sell'?price:minimum,qty:op==='buy'||op==='sell'?qty:1,order,plan:op==='plan'?draft:[],reserve:op==='auto'?reserve:0});
    if(op==='report'){
-    reported=true;report=data.report;
+    orbit.accept(data);reported=true;report=data.report;
     if(report?.cycles&&!panel.open&&mode==='city')notify('Завод · '+report.cycles+' циклов · продажи '+report.sales+' ₭ · отчёт на бирже');
    }
    syncLand(data.civic.plots);age=Date.now();build(data.project);
@@ -2114,10 +2123,38 @@ else if(o.kind===0||o.kind===8){
 })();
 
 const skyline=panorama({city,group,box,orb,inst,glow});
-const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
+const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
+import {expedition} from './orbit.js?v=31';
+const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
+ hero:()=>hero,net:v=>reborn.economy(v),
+ available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),
+ enter:world=>{enterScene(world);bloom.strength=.32},
+ arrive:(world,x,z)=>{
+  closeChart();near=focus=-1;$('#call').hidden=true;world.add(hero,targetFlag);pathGrid=null;navStamp=0;hero.visible=true;
+  pos=hero.position;pos.set(x,0,z);az=0;tilt=.075;vy=0;hero.rotation.y=pi;enterScene(world);
+  bloom.strength=.27;cam.fov=70;cam.updateProjectionMatrix();trail();avatars()
+ }
+});
+function walkColony(dt){
+ const {walls,planet}=orbit.district();planet.rotation.y=clock*.018;
+ const forward=new V(-S(az),0,-C(az)),move=walkVector(forward,new V(C(az),0,-S(az)));
+ if(keys.Space&&pos.y===0)vy=7;
+ vy-=10*dt;pos.y=Math.max(0,pos.y+vy*dt);
+ for(const a of ['x','z']){
+  const old=pos[a];pos[a]=clamp(old+move[a]*dt*10,-39,39);
+  if(walls.some(b=>Math.abs(pos.x-b.x)<b.r&&Math.abs(pos.z-b.z)<b.r))pos[a]=old
+ }
+ if(move.lengthSq()){hero.rotation.y=Math.atan2(move.x,move.z);step+=dt*12}
+ legs[0].rotation.x=move.length()*.7*S(step);legs[1].rotation.x=-legs[0].rotation.x;
+ const pivot=pos.clone().setY(pos.y+2.55),back=forward.clone().multiplyScalar(-C(tilt)).setY(S(tilt));
+ let distance=7.6;
+ for(let d=.4;d<distance;d+=.3)if(walls.some(b=>Math.abs(pos.x+d*back.x-b.x)<b.r&&Math.abs(pos.z+d*back.z-b.z)<b.r)){distance=d;break}
+ hero.visible=distance>1.3;cam.position.copy(pivot).addScaledVector(back,distance);cam.lookAt(pivot);
+ cityTime+=dt;navigation(cityTime)
+}
 let pauseFrame=0,last=performance.now();
 function frame(now){
-transit.frame(now-last,fidelity,mode==='city'&&!inside,hero,!!(playing&&q));let dt=clamp((now-last)/1000,0,.06);last=now;clock+=dt;gameDelta=dt;syncFrame(dt);if(mode!=="arena"){cityLoop(dt);requestAnimationFrame(frame);return}
+transit.frame(now-last,fidelity,!orbit.space()&&mode==='city'&&!inside,hero,!!(playing&&q));let dt=clamp((now-last)/1000,0,.06);last=now;clock+=dt;gameDelta=dt;syncFrame(dt);orbit.update(dt,az);if(mode!=="arena"){cityLoop(dt);requestAnimationFrame(frame);return}
 if(playing&&(q||coop&&(!squadBattle||squadBattle.pause))){if(now-pauseFrame>200){composer.render(0);pauseFrame=now}requestAnimationFrame(frame);return}
 animateScene(dt);
 if(playing){if(!coop)t+=dt;update(dt);if(playing&&!coop)quiz()}

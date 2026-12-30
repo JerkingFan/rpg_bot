@@ -706,7 +706,7 @@
     cityFrame = document.createElement("iframe");
     cityFrame.title = "Неоново";
     cityFrame.allow = "fullscreen; autoplay";
-    cityFrame.src = "/city.html?v=30";
+    cityFrame.src = "/city.html?v=31";
     host.append(cityFrame);
     document.getElementById("app").inert = true;
     document.body.append(host);

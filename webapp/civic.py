@@ -294,6 +294,10 @@ def act(w,uid,c,note):
             b = f["sites"].get(key)
             require(b and b["ready"]<=t,"Стройка ещё не завершена")
             if verb=="resell":
+                require(not b.get("line"),"Выключи грузовую линию")
+                if b.get("hold"):
+                    from webapp.freight import COST
+                    f["cash"] += sum(a*b for a,b in zip(COST,b["hold"]["stock"]))
                 require(b and not f["loan"] and not b["next"],"Останови работу и погаси кредит")
                 w["land_capacity"]=len(parcels.directory(w))
                 del f["sites"][key]

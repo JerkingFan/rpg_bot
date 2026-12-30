@@ -299,7 +299,7 @@ def action(p, m, now):
         p.update(x=clipped(m.get("x"),-r,east), z=clipped(m.get("z"),-r,r),
                  board=m.get("board") is True and not p["team"] and not p.get("room"), y=clipped(m.get("y"),0,4), a=clipped(m.get("a"),-1e5,1e5),
                  color=color(m.get("color")), hat=color(m.get("hat")))
-        if not p["team"] and not p.get("room") and m.get("place") in ("city","arena","shop","lab","music","chance","flight"):
+        if not p["team"] and not p.get("room") and m.get("place") in ("city","arena","shop","lab","music","chance","flight","selene","ares"):
             p["place"] = m["place"]
     elif op == "chat" and now-p["chat"] >= .85:
         if p["uid"] in muted or chat_off:
@@ -511,7 +511,7 @@ async def city_sync(request: Request, user_id: int = Depends(current_user_id)):
             continue
         action(p,m,now)
     roster = [dict(**{k:v.get(k) for k in ("id","name","x","y","z","a","place","team","life","done","color","hat","board")},
-                   wave=v["waving"]>now) for v in players.values()]
+                   cargo=v.get("cargo",0)>time.time(), wave=v["waving"]>now) for v in players.values()]
     raid = dict(kind=battle["cfg"]["kind"],n=len(team())) if battle else None
     data = list(p["queue"])
     p["queue"].clear()

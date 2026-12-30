@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from database.base import async_session
 from database.models import CityEconomy
 from webapp.deps import current_user_id, require_user
-from webapp import civic, parcels
+from webapp import civic, parcels, freight
 
 router = APIRouter(prefix="/api/city")
 PERIOD = 300
@@ -32,7 +32,7 @@ PUBLIC = (NPC, PORT)
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic"] = "view"
+    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight"] = "view"
     verb: str = Field(default="", max_length=16)
     title: str = Field(default="", max_length=24)
     target: int = Field(default=0, ge=0, le=99999999)
@@ -224,6 +224,7 @@ def advance(w, target):
         municipal(w)
         sell_surplus(w)
         civic.tick(w, note)
+        freight.tick(w, note)
         w["history"].append([w["tick"]*PERIOD, w["prices"][:], w["volume"]])
         del w["history"][144:]
         w["volume"] = [0]*5
@@ -231,12 +232,14 @@ def advance(w, target):
 
 def apply(w, uid, c):
     p = w["accounts"][uid]
-    if c.op in ("view", "report"):
+    if c.op in ("view", "report", "manifest"):
         return
     filled = None
     check(c.rev == p["rev"], "Состояние изменилось. Обнови терминал.")
     own = [o for o in w["orders"] if o["uid"] == uid]
-    if c.op == "civic":
+    if c.op == "freight":
+        freight.act(w, uid, c, note)
+    elif c.op == "civic":
         civic.act(w,uid,c,note)
     elif c.op in ("buy", "sell"):
         check(len(own) < 16, "Лимит 16 открытых заявок")
@@ -322,6 +325,8 @@ async def transact(user=None, command=None):
             civic.register(w,uid)
             filled = apply(w, uid, command)
             result = snapshot(w, uid)
+            if command.op in ("manifest", "freight", "report"):
+                result["freight"] = freight.view(w, uid)
             result["filled"] = filled
             if command.op == "report":
                 p = w["accounts"][uid]
@@ -346,7 +351,10 @@ async def run(user=None, command=None):
             # Concurrent initial creation: retry once against the committed row.
             result = await transact(user, command)
         if result is not None:
-            from webapp.city import publish_plots
+            from webapp.city import publish_plots, players
+            if user in players and "freight" in result:
+                job = result["freight"]["job"]
+                players[user]["cargo"] = job["until"] * PERIOD if job else 0
             publish_plots(result["civic"]["plots"] if user is not None else result["plots"])
             return result if user is not None else True
         await asyncio.sleep(.05)

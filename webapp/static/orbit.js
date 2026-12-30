@@ -1,0 +1,235 @@
+import {settlements} from './colonies.js?v=31';
+const $=id=>document.getElementById(id);
+const titles=['Неоново','Селена','Арес'],planet=['Земля','Луна','Марс'],places=['city','selene','ares'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const button=(label,action,hot=false)=>'<button data-cmd="'+action+'" class="'+(hot?'hot':'')+'">'+label+'</button>';
+const tile=s=>'<div class="tile">'+s+'</div>';
+export function expedition(api){
+ const {city,box,orb,group,glow,ring,cam,board,inst,release,notify}=api;
+ const worlds=settlements(api),menu=$('orbitMenu'),content=$('orbContent'),status=$('orbStatus'),hud=$('pilotHud'),action=$('pilotAction');
+ const mint=glow('#5cffe2'),gold=glow('#ffb241'),port=group(city,0,0,40);
+ ring(port,mint,0,.12,0,3.8,.07);
+ for(let s of [-1,1]){
+  box(port,'#142944',s*4,3,0,.35,6,.45);
+  box(port,mint,s*3.8,3,0,.08,6,.46)
+ }
+ board(port,'ОРБИТА   /   01',0,6,0,8.4,1.3,'#0a1a33','#70ffe1',Math.PI);
+ board(port,'КОСМОДРОМ',0,6,.05,8.4,1.3,'#0a1a33','#70ffe1');
+ inst(port);
+ const marker=group(city),crate=group(city);
+ ring(marker,gold,0,.17,0,2.1,.08);
+ for(let s of [-1,1])box(marker,gold,.34*s,3.6,0,1,.2,.2).rotation.z=s*.74;
+ box(crate,'#24577b',0,0,0,1.19,.88,.72);
+ for(let i of [-1,1])box(crate,gold,i*.38,0,0,.075,.94,.76);
+ marker.visible=crate.visible=false;
+ let data,F,zone=0,busy=false,tab=0,flight=null,waypoint=null,selected=null,nearCmd='',seconds=0,filter=-1,refreshAt=0;
+ const helm=$('helm');
+ function steer(e){
+  if(!flight)return;
+  const b=helm.getBoundingClientRect();
+  flight.x=Math.max(-5,Math.min(5,((e.clientX-b.left)/b.width-.5)*17));
+  flight.y=Math.max(-3,Math.min(3,(.5-(e.clientY-b.top)/b.height)*10))
+ }
+ helm.onpointerdown=e=>{helm.setPointerCapture(e.pointerId);steer(e)};
+ helm.onpointermove=e=>{if(helm.hasPointerCapture(e.pointerId))steer(e)};
+ window.addEventListener('keyup',e=>{if(flight)delete flight.keys[e.code]},true);
+ function cargo(g,visible){
+  if(visible&&!g.userData.parcel){
+   const c=g.userData.parcel=group(g,0,1.36,-.55);
+   box(c,'#24577b',0,0,0,1.19,.88,.72);
+   for(let i of [-1,1])box(c,'#ffb241',i*.38,0,0,.075,.94,.76)
+  }
+  if(g.userData.parcel)g.userData.parcel.visible=!!visible
+ }
+ const find=id=>F.stops.find(s=>s.id===id);
+ const scene=()=>zone?worlds.get(zone).scene:city;
+ const district=()=>zone?worlds.get(zone):null;
+ const pos=()=>api.hero().position;
+ const dist=s=>Math.hypot(pos().x-s.x,pos().z-s.z);
+ const here=s=>s.zone===zone&&dist(s)<4.8;
+ const name=s=>esc(s.name);
+ function land(id){
+  const score=flight?.points;zone=id;flight=null;helm.hidden=true;
+  document.body.classList.remove('launching');document.body.classList.toggle('spaceCity',!!id);
+  $('skipLaunch').hidden=true;
+  const world=scene();world.add(marker,crate);
+  api.arrive(world,0,id?21:40);release();
+  notify(titles[id]+' · '+planet[id]+(score!=null?' · Кольца '+score+'/3':''))
+ }
+ function launch(id){
+  menu.close();release();flight={id,time:0,x:0,y:0,keys:{},passed:0,points:0};helm.hidden=false;document.body.classList.add('spaceCity','launching');
+  $('skipLaunch').hidden=false;api.enter(worlds.voyage(id))
+ }
+ $('skipLaunch').onclick=()=>{if(flight)land(flight.id)};
+ function soaring(dt){
+  if(!flight)return false;
+  flight.time+=dt;
+  if(flight.time>=10){land(flight.id);return true}
+  const k=flight.keys;
+  flight.x=Math.max(-5,Math.min(5,flight.x+dt*6*((k.KeyD||0)-(k.KeyA||0))));
+  flight.y=Math.max(-3,Math.min(3,flight.y+dt*5*((k.KeyW||0)-(k.KeyS||0))));
+  worlds.animate(flight.time/10,cam,flight);
+  helm.firstElementChild.textContent=flight.time<2?'Кольца · WASD или веди пальцем':titles[flight.id]+'  /  '+flight.points+' из 3  ·  '+Math.ceil(10-flight.time)+' с';
+  return true
+ }
+ function accept(result){
+  data=result;F=result.freight;
+  refreshAt=Date.now()+20000;
+  if(F.planet!==zone&&!flight&&api.available())land(F.planet);
+  if(!F.job&&selected&&!F.offers.some(o=>o.src===selected.src&&o.dst===selected.dst&&o.item===selected.item))selected=null
+ }
+ function aim(s){waypoint=s.id;menu.close();release()}
+ function target(){
+  if(!F||flight)return;
+  const stop=F.job?find(F.job.dst):selected?find(selected.src):find(waypoint);
+  return stop&&stop.zone!==zone?find(zone):stop||((zone&&!here(find(zone)))?find(zone):null)
+ }
+ function render(){
+  if(!data)return;
+  const p=data.me,j=F.job,firm=data.civic.company;
+  $('orbTitle').textContent=titles[zone]+'   /   '+p.cash+' ₭';
+  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
+  let h='';
+  if(tab===0){
+   if(j){
+    const dst=find(j.dst),point=target();
+    h='<div class="banner"><span class="tag">ГРУЗ НА БОРТУ · '+(j.until-data.tick)+' ЦИКЛ.</span><br><b>'+F.goods[j.item]+' → '+name(dst)+'</b><p>Пилоту +'+j.fee+' ₭ · продавцу '+j.price+' ₭. Резерв действует до '+new Date(j.until*data.period*1000).toLocaleTimeString('ru-RU')+'.</p><div class="row">'+
+    (here(dst)?button('Сдать груз','drop',true):dst.zone!==zone&&here(point)?button('Выбрать рейс','tab:1',true):button('К метке · '+name(point),'go:'+point.id,true))+button('Отменить рейс','cancel')+'</div></div>'
+   }
+   h+='<p>Доставлено '+(p.shipments||0)+' · во всей сети '+F.delivered+'. Одна посылка за рейс. Погрузка и сдача в радиусе 5 м. Каждый цикл длится '+data.period/60+' мин.</p>';
+   if(!j){
+    if(F.offers.length>6)h+='<div class="row">'+['Все',...titles].map((x,i)=>button(x,'filter:'+(i-1),filter===i-1)).join('')+'</div><br>';
+    else filter=-1;
+    h+='<div class="grid">'+F.offers.map((o,i)=>{
+     const src=find(o.src),dst=find(o.dst);
+     if(filter>=0&&filter!==src.zone)return null;
+     return {priority:(here(src)?100:src.zone===zone?40:0)+(src.owner||dst.owner?20:0),html:tile('<div class="row"><b>'+F.goods[o.item]+'</b><span class="tag">+'+o.fee+' ₭</span></div><p>'+name(src)+' → '+name(dst)+'</p><p>Цена груза '+o.price+' ₭ · платит получатель</p>'+button(here(src)?'Загрузить':src.zone===zone?'К отправителю':'Через порт · '+titles[src.zone],'offer:'+i,here(src)))}
+    }).filter(Boolean).sort((a,b)=>b.priority-a.priority).map(o=>o.html).join('')+'</div>';
+    if(filter>=0&&!F.offers.some(o=>find(o.src).zone===filter))h+='<p>В этом городе нет отправлений.</p>';
+    if(!F.offers.length)h+='<p>Спрос удовлетворён. Новые заявки появятся после расходования запасов.</p>'
+   }
+  }
+  if(tab===1){
+   const dock=find(zone);
+   h='<div class="banner"><span class="tag">КОСМОДРОМ · '+planet[zone]+'</span><p>'+(here(dock)?'Корабль готов. Перелёт бесплатный.':'До старта '+Math.ceil(dist(dock))+' м. Подойди к посадочному кольцу.')+'</p>'+
+    (here(dock)?'':button('Маршрут к доку','go:'+zone,true))+'</div><div class="grid">';
+   titles.forEach((v,i)=>{
+    const dest=F.job?find(F.job.dst):selected?find(selected.src):null;
+    h+=tile('<div class="row"><div><span class="tag">'+planet[i]+'</span><br><b>'+v+'</b></div><div class="planet" style="--p:'+['#4daff8','#a6b0d1','#ee7955'][i]+'"></div></div><p>'+['Производство и компании','Добыча льда','Добыча руды'][i]+'</p>'+
+    (i===zone?i?button('К месторождению','go:'+(i+2)):'Вы здесь':button(here(dock)?'Лететь'+(dest?.zone===i?' · по заказу':''):'К космодрому',here(dock)?'fly:'+i:'go:'+zone,dest?.zone===i)))
+   });
+   h+='</div>'
+  }
+  if(tab===2){
+   h='<div class="banner"><b>Межфирменное производство</b><p>Раз в 15 минут линия берёт по единице каждого компонента и одну единицу со склада компании. Сырьё поступает от других компаний или с месторождений. Поставки между филиалами одной фирмы закрыты.</p>Включённая линия автоматически заказывает до трёх единиц каждого компонента из казны. В цену добавляется оплата пилота. Выпуск останавливается при запасе от 6 шт.</div><div class="grid">';
+   F.recipes.forEach((r,i)=>{
+    const site=firm?.sites[i],l=site?.line||site?.hold;
+    h+=tile('<span class="tag">'+esc(data.civic.buildings[i][0])+'</span><p>'+r.map(k=>F.goods[k]).join(' + ')+' + '+data.items[i]+' →</p><b>'+F.goods[i+2]+' · от '+F.costs[i+2]+' ₭</b>'+
+      (site?'<p>Казна '+firm.cash+' ₭ · '+data.items[i]+' × '+firm.stock[i]+'</p>'+(l?'<p>'+r.concat(i+2).map(k=>F.goods[k]+' × '+l.stock[k]).join(' · ')+'<br>'+(site.line?esc(l.status)+' · выпуск через '+(l.next-data.tick)+' цикл.':'Линия отключена')+'</p>':'')+
+      (firm.owner===p.code?button(site.line?'Выключить':'Условия запуска','line:'+i,!!site.next):'Управляет владелец'):'<p>Нужен работающий филиал</p>'))
+   });h+='</div>'
+  }
+  if(tab===3){
+   const [subject,prompt,hint]=F.observation;
+   h='<div class="grid"><div class="tile"><span class="tag">МОДЕЛЬ ОРБИТ · УСКОРЕНО</span><canvas id="orrery" width="540" height="300"></canvas><p>Земля — голубая, Луна — белая, Марс — оранжевый. Размеры и расстояния условны.</p><input aria-label="Скорость модели" id="speedOrbit" type="range" min="0" max="6" value="1"> Скорость</div>'+
+   tile('<span class="tag">НАБЛЮДЕНИЙ · '+(p.science||0)+'</span><br><b>'+esc(subject)+'</b><p>'+esc(prompt)+'</p><form id="observe"><input aria-label="Ответ" required inputmode="numeric" maxlength="10" placeholder="Число"> '+button('Проверить','observe',true)+'</form><details><summary>Как решить</summary>'+esc(hint)+'</details>')+'</div>'
+  }
+  if(tab===4){
+   h='<div class="banner"><span class="tag">СЕТЬ · '+F.delivered+' ДОСТАВОК</span><p>Сейчас в пути '+F.active+' · твой доход за рейсы '+(p.pilot_pay||0)+' ₭</p>Цена растёт, когда у покупателя заканчиваются запасы. В резерв входят груз и оплата пилота.</div><div class="grid">'+
+    tile('<b>На продажу · за единицу</b>'+F.goods.map((g,i)=>{
+     const prices=F.offers.filter(o=>o.item===i).map(o=>o.price);
+     return '<p class="row">'+g+' × '+F.supply[i]+'<span class="tag">'+(prices.length?Math.min(...prices)+'–'+Math.max(...prices)+' ₭':'нет заявок')+'</span></p>'
+    }).join(''))+
+    tile('<b>Пилоты · доставок</b>'+(F.ranking.map(([count,id,stars])=>'<p class="row">'+(id===p.code?'Ты':'№'+id)+' · ✦ '+stars+'<span class="tag">'+count+'</span></p>').join('')||'<p>Совершите первую доставку.</p>'))+'</div><br><div class="grid">'+F.log.map(l=>tile('<span class="tag">'+new Date(l.tick*data.period*1000).toLocaleTimeString('ru-RU')+' · '+F.goods[l.item]+'</span><p>'+esc(l.src)+' → '+esc(l.dst)+'</p>Продавцу '+l.price+' ₭ · пилоту '+l.fee+' ₭')).join('')+'</div>'
+  }
+  content.innerHTML=h;
+  if(tab===3)$('observe').onsubmit=e=>{e.preventDefault();send('observe',{title:$('observe').querySelector('input').value,target:p.science||0})}
+ }
+ async function send(verb='',extra={}){
+  if(busy)return;
+  busy=true;status.textContent='Синхронизация…';
+  try{
+   const result=await api.net(verb?{op:'freight',verb,rev:data.me.rev,...extra}:{op:'manifest'});
+   if(verb==='fly')launch(extra.target);
+   accept(result);
+   if(verb==='drop'||verb==='return'||verb==='load'){selected=null;waypoint=null}
+   if(verb==='load'||verb==='drop'){menu.close();notify(verb==='load'?'Груз принят':'Доставка оплачена')}
+   status.textContent=verb==='observe'?'Верно! +1 к рейтингу пилота':verb==='return'?'Товар и деньги возвращены':'';
+   render()
+  }catch(e){status.textContent=e.message||'Нет связи. Обнови данные.'}
+  finally{busy=false}
+ }
+ function open(n=0){
+  if(!api.available()||flight)return;
+  release();tab=n;menu.showModal();render();send()
+ }
+ $('orbitOpen').onclick=()=>open();$('orbClose').onclick=()=>menu.close();$('orbReload').onclick=()=>send();
+ menu.addEventListener('click',e=>{
+  const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;
+  if(!cmd||busy)return;
+  const [op,v]=cmd.split(':'),i=Number(v);
+  status.textContent='';
+  if(op==='tab'){tab=i;render();content.scrollTop=0}
+  if(op==='filter'){filter=i;render()}
+  if(op==='go'){if(!F.job&&selected&&i!==selected.src&&i!==zone)selected=null;aim(find(i))}
+  if(op==='fly')send('fly',{target:i});
+  if(op==='offer'){
+   const o=F.offers[i];selected=o;
+   if(here(find(o.src)))send('load',{lot:o.src,target:o.dst,order:o.item,price:o.price});
+   else aim(find(o.src))
+  }
+  if(op==='cancel')status.innerHTML='Вернуть груз отправителю без оплаты? '+button('Вернуть','return');
+  if(op==='return'||op==='drop')send(op);
+  if(op==='line'){
+   if(data.civic.company.sites[i].line)send('line',{item:i});
+   else status.innerHTML='Разрешить автоматическую закупку из казны и расход сырья? '+button('Запустить','yes:'+i)
+  }
+  if(op==='yes')send('line',{item:i})
+ });
+ window.addEventListener('keydown',e=>{if(flight)flight.keys[e.code]=1;if(menu.open||flight)e.stopImmediatePropagation()},true);
+ action.onclick=()=>open(nearCmd==='port'?1:0);
+ hud.onclick=()=>{selected=null;waypoint=null;if(F?.job)open()};
+ function draw(dt){
+  const c=$('orrery');if(tab!==3||!menu.open||!c)return;
+  seconds+=dt*Number($('speedOrbit').value);const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,540,300);
+  function circle(x,y,r,color,wire=false){
+   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.strokeStyle=ctx.fillStyle=color;wire?ctx.stroke():ctx.fill()
+  }
+  circle(270,150,22,'#ffb438');
+  for(const [r,s,c] of [[85,1,'#52d5fa'],[138,.53,'#ff8055']]){
+   const x=270+r*Math.cos(seconds*s),y=150+r*Math.sin(seconds*s);
+   circle(270,150,r,'#426280',true);circle(x,y,9,c);
+   if(r===85){circle(x,y,21,'#456088',true);circle(x+21*Math.cos(seconds*13),y+21*Math.sin(seconds*13),4,'white')}
+  }
+ }
+ function update(dt,az){
+  draw(dt);
+  const show=api.available()&&!flight;
+  $('orbitOpen').hidden=!show;
+  if(!F||!show){hud.hidden=action.hidden=true;marker.visible=crate.visible=false;return}
+  if(F.planet!==zone){land(F.planet);return}
+  if(!busy&&Date.now()>refreshAt&&((menu.open&&(tab===0||tab===4)&&!status.textContent)||(!menu.open&&F.job&&Date.now()>=F.job.until*data.period*1000))){
+   refreshAt=Date.now()+20000;send()
+  }
+  let to=target();
+  if(!to&&zone&&!here(find(zone)))to=find(zone);
+  const atDock=here(find(zone)),arrived=to&&here(to);
+  marker.visible=!!to;crate.visible=!!F.job&&api.hero().visible;
+  if(crate.visible){crate.rotation.y=api.hero().rotation.y;crate.position.copy(pos());crate.translateZ(-.55);crate.position.y+=1.36}
+  hud.hidden=!to;
+  if(to){
+   marker.position.set(to.x,0,to.z);marker.rotation.y=az;
+   const a=Math.atan2(to.x-pos().x,pos().z-to.z)+az;
+   hud.textContent=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(a*4/Math.PI)%8+8)%8]+'  '+to.name+' · '+Math.ceil(dist(to))+' м'+(F.job?' · '+F.goods[F.job.item]:'')
+  }
+  nearCmd=arrived&&F.job&&to.id===F.job.dst?'drop':arrived&&selected&&to.id===selected.src?'load':atDock?'port':'';
+  action.hidden=!nearCmd;action.textContent=nearCmd==='port'?'✦ Вылет':nearCmd==='drop'?'Сдать груз':'Погрузка';
+  if(arrived&&!F.job&&!selected)waypoint=null
+ }
+ function point([x,z],az,length){
+  const a=Math.atan2(x-pos().x,pos().z-z)+az;
+  hud.textContent=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(a*4/Math.PI)%8+8)%8]+'  '+target().name+' · '+Math.ceil(length)+' м'+(F.job?' · '+F.goods[F.job.item]:'')
+ }
+ return {update,accept,cargo,soaring,scene,district,destination:target,point,space:()=>zone!==0||!!flight,place:()=>flight?'flight':places[zone]}
+}
