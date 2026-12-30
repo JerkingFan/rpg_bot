@@ -44,6 +44,52 @@
 @media(max-width:600px){.labTop strong{display:none}.labTop{flex-wrap:wrap;gap:3px}.labTop button{flex:1}#labGame .labTop button{padding:4px;font-size:11px}.labGrid{grid-template-columns:1fr;grid-template-rows:50% 50%}}
 @media(prefers-reduced-motion:no-preference){.tile,.reels span{animation:labDeal .22s ease-out}@keyframes labDeal{from{opacity:.3;translate:0 -6px}}}
 
+
+#exchange{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(1140px,96vw);height:min(760px,94vh);max-width:100vw;max-height:100vh;padding:0;overflow:hidden;border:1px solid #53688b;border-radius:20px;background:radial-gradient(ellipse at 0 0,#223859,#0c1323 64%);color:#e8f4ff;font:500 clamp(13px,1vw,17px)/1.44 system-ui;text-align:left;box-shadow:0 24px 96px #000b}
+#exchange[open]{display:flex;flex-direction:column}
+#exchange::backdrop{background:#030817b5;backdrop-filter:blur(5px)}
+#exchange button,#exchange input{border:1px solid #43597c;border-radius:10px;background:#1a2a46;color:#edf6ff;padding:10px 14px;min-height:40px;font:700 1em system-ui;text-align:center;touch-action:manipulation;cursor:pointer}
+#exchange button:hover,#exchange button.selected{border-color:#baff79;background:#324969}
+#exchange button.primary{background:#c9ff73;color:#122313}
+#exchange button.sell{background:#99daff;color:#0b1c33}
+#exchange[aria-busy] .exBody button{opacity:.55}
+#exchange strong{position:static;font:900 1.24em system-ui;color:#dcff99}
+#exchange h2{margin:0 0 12px;font:800 1.38em system-ui;color:#fff}
+#exchange p{color:#c4d2e6;font:inherit;margin:12px 0}
+#exchange svg{display:block;width:100%;height:104px}
+#exchange input,#exchange progress{margin:5px 0;width:100%;box-sizing:border-box;accent-color:#c9ff73}
+#exchange input{background:#080f1c;font-size:16px;cursor:text}
+#exchange .exAuto{padding:14px;margin-top:12px;background:#14253b;border-radius:12px}
+#exchange label{display:block;color:#b1c9e6}
+#exchange .exAuto button{margin-right:8px}
+#exchange .exHead,#exchange .exTabs,#exchange .exPills,#exchange .exRow{display:flex;align-items:center;gap:7px}
+#exchange .exHead{padding:10px 18px}
+#exchange .exHead strong:first-child{margin-right:auto;letter-spacing:-.04em;font-style:italic;color:white}
+#exchange em{color:#c9ff73}
+#exchange .exTabs{padding:4px 16px}
+#exchange .exTabs button{flex:1}
+#exchange .exPills{flex-wrap:wrap;margin-bottom:12px}
+#exchange .exPills button{flex:auto}
+#exchange .exRow{width:100%;box-sizing:border-box;justify-content:space-between;margin:5px 0;padding:8px 10px;background:#ffffff08;text-align:left;border-bottom:1px solid #344260}
+#exchange .exRow strong{font-size:1em}
+#exchange .exBody{padding:6px 16px 16px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+#exchange .exCols,#exchange .exBooks{display:grid;grid-template-columns:1.15fr 1fr;gap:12px}
+#exchange .exCols>div{background:#0d1629cc;border:1px solid #334661;border-radius:14px;padding:16px;min-width:0}
+#exchange .exBooks{grid-template-columns:1fr 1fr;margin:10px 0}
+#exchange .exBooks>*{min-width:0}
+#exMsg{padding:4px 18px;color:#ffdf91;min-height:1.4em}
+@media(max-height:520px),(max-width:760px){
+#exchange{width:100vw;height:100vh;border-radius:0;font-size:12px}
+#exchange .exHead,#exchange .exTabs,#exchange .exBody,#exMsg{padding:3px 8px}
+#exchange .exCols>div{padding:9px}
+#exchange button,#exchange .exRow{min-height:34px;padding:5px 7px}
+#exchange svg{height:55px}
+#exchange .exPills{margin-bottom:5px}
+#exchange h2{margin-bottom:5px}
+#cityUI #funds{gap:3px}
+}
+@media(max-width:610px){#exchange .exCols{grid-template-columns:1fr}#exchange .exTabs{gap:2px}#exchange .exTabs button{padding:4px}#exTimer{display:none}}
+
 </style>
 <style>
 :root{--accent:#beff63;--line:#ffffff24}body{font:600 clamp(12px,.96vw,17px) 'Segoe UI',Arial;background:#080e1a}main{right:13vw}aside{width:13vw;background:#060b15;border-color:#263346;font:700 .88vw monospace;letter-spacing:2px;color:#ffcb54}aside canvas{height:auto;max-height:80vh}aside em{color:#74fadc}main.menu:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#050912fa,#070c18ee 32%,transparent 62%),linear-gradient(0deg,#030915ed,transparent 19%,transparent 83%,#04091488);z-index:1}
@@ -110,8 +156,8 @@ body.hub aside,body.hub #spin,body.hub #tag,body.hub section,body.hub #hud,body.
 </style>
 <button id="returnCity">← В город</button>
 <div id="cityUI">
-<div id="brand"><small>ПОРТ • 01</small>НЕОН<em>ОВО</em></div><div id="zoneLabel"></div>
-<div id="funds"><button id="night" title="Сменить освещение">☾ Ночь</button><output id="cash"></output><button id="mapKey">Карта　M</button><button id="outfit">Персонаж</button></div>
+<div id="brand"><small>НЕОНОВО 2.0 • ПОРТ</small>НЕОН<em>ОВО</em></div><div id="zoneLabel"></div>
+<div id="funds"><button id="marketBtn" style="background:#c9ff73;color:#101933">₭ Биржа</button><button id="night" title="Сменить освещение">☾ Ночь</button><output id="cash"></output><button id="mapKey">Карта　M</button><button id="outfit">Персонаж</button></div>
 <canvas id="radar" width="360" height="360"></canvas>
 <div id="tips" class="slab"><kbd>WASD</kbd> бег　 <kbd>Shift</kbd> спринт　 <kbd>Пробел</kbd> прыжок　 <kbd>ЛКМ</kbd> обзор　 <kbd>E</kbd> войти</div>
 <div id="trail" class="slab"></div><button id="call" class="action" hidden></button><div id="toast" class="slab" hidden></div>
@@ -639,7 +685,7 @@ function shop(){indoor('shop');chosen=record.equip;roomScene.add(hero);hero.visi
 function exitRoom(){if(mode==="chance")rooms.replaceChildren();wear(record.equip);home()}
 function showShop(){
 wear(chosen);let has=record.owned.includes(chosen),active=chosen===record.equip;
-rooms.innerHTML='<small>МАГАЗИН　 /　 ◆ '+record.money+'</small><h3>Примерочная</h3><p>Выбери аксессуар. Надетый предмет останется на персонаже в городе и на арене.</p><div class="goods">'+goods.map(([s,c],i)=>'<button data-gear="'+i+'" class="'+(chosen===i?'active':'')+'">'+s+'<span>'+(record.equip===i?'Надето':record.owned.includes(i)?'В шкафу':c+' ◆')+'</span></button>').join('')+'</div><div class="line"><button id="turnItem">Повернуть</button><button class="action" id="buy">'+(chosen<0?'Выбери вещь':active?'Снять':has?'Надеть':'Купить за '+goods[chosen][1]+' ◆')+'</button></div><div class="line"><button id="exitRoom">← В город</button></div>';
+rooms.innerHTML='<button class="terminalLink">Биржа ↗</button> <small>МАГАЗИН　 /　 ◆ '+record.money+'</small><h3>Примерочная</h3><p>Выбери аксессуар. Надетый предмет останется на персонаже в городе и на арене.</p><div class="goods">'+goods.map(([s,c],i)=>'<button data-gear="'+i+'" class="'+(chosen===i?'active':'')+'">'+s+'<span>'+(record.equip===i?'Надето':record.owned.includes(i)?'В шкафу':c+' ◆')+'</span></button>').join('')+'</div><div class="line"><button id="turnItem">Повернуть</button><button class="action" id="buy">'+(chosen<0?'Выбери вещь':active?'Снять':has?'Надеть':'Купить за '+goods[chosen][1]+' ◆')+'</button></div><div class="line"><button id="exitRoom">← В город</button></div>';
 for(let b of rooms.querySelectorAll('[data-gear]'))b.onclick=()=>{chosen=+b.dataset.gear;roomSpin=[2,4].includes(chosen)?pi-.24:-.32;showShop()};
 $('#turnItem').onclick=()=>roomSpin+=pi/2;$('#buy').disabled=chosen<0;$('#buy').onclick=()=>{if(!has){let price=goods[chosen][1];if(record.money<price)return notify('Не хватает '+(price-record.money)+' ◆');record.money-=price;record.owned.push(chosen)}record.equip=active?-1:chosen;keep();chirp();showShop()};$('#exitRoom').onclick=exitRoom}
 // Учебный язык робота. Программа разбирается без исполнения произвольного JS.
@@ -678,7 +724,7 @@ if(n.op==='step'){let x=b.x+[1,0,-1,0][b.d],y=b.y+[0,-1,0,1][b.d];if(!cells[y]?.
 status('Строка '+n.line+'　 •　 Батареи '+b.collected+'/'+batteries.length);pace=.44/speed}
 function factory(){indoor('lab');taskId=missions.findIndex((m,i)=>!record.won.includes(i));if(taskId<0)taskId=0;showLab()}
 function showLab(){let [title,grid,info,starter,money]=missions[taskId];
-rooms.innerHTML='<small id="labCash">ЗАВОД　 /　 ◆ '+record.money+'</small><h3>'+title+'</h3><div class="line"><select id="mission">'+missions.map((m,i)=>'<option value="'+i+'">'+(record.won.includes(i)?'✓ ':'')+(i+1)+' · '+m[0]+'</option>').join('')+'</select><button id="nextTask">Дальше →</button></div><p>'+info+'　'+(record.won.includes(taskId)?'✓ Решено':'+'+money+' ◆')+'</p><textarea id="code" spellcheck="false" aria-label="Программа робота" maxlength="4000"></textarea><div class="line"><button id="execute" class="action">▶ Пуск</button><button id="single">Шаг</button><button id="restart">Сброс</button><button id="fast">×'+speed+'</button></div><div id="robotLog" class="note"></div><details><summary>Команды робота · справка</summary><p>step(3) — три шага вперёд. left() и right() — повороты на 90°. take() — взять батарею. После repeat 4: и if battery: команды блока пишутся с новой строки с отступом в два пробела. Вложенные блоки поддерживаются. Кнопка «Шаг» выполняет одно действие. Ctrl + Enter запускает программу заново.</p><button id="original">Вернуть исходный код</button></details><div class="line"><button id="exitRoom">← В город</button></div>';
+rooms.innerHTML='<button class="terminalLink">Производство ↗</button> <small id="labCash">ЗАВОД　 /　 ◆ '+record.money+'</small><h3>'+title+'</h3><div class="line"><select id="mission">'+missions.map((m,i)=>'<option value="'+i+'">'+(record.won.includes(i)?'✓ ':'')+(i+1)+' · '+m[0]+'</option>').join('')+'</select><button id="nextTask">Дальше →</button></div><p>'+info+'　'+(record.won.includes(taskId)?'✓ Решено':'+'+money+' ◆')+'</p><textarea id="code" spellcheck="false" aria-label="Программа робота" maxlength="4000"></textarea><div class="line"><button id="execute" class="action">▶ Пуск</button><button id="single">Шаг</button><button id="restart">Сброс</button><button id="fast">×'+speed+'</button></div><div id="robotLog" class="note"></div><details><summary>Команды робота · справка</summary><p>step(3) — три шага вперёд. left() и right() — повороты на 90°. take() — взять батарею. После repeat 4: и if battery: команды блока пишутся с новой строки с отступом в два пробела. Вложенные блоки поддерживаются. Кнопка «Шаг» выполняет одно действие. Ctrl + Enter запускает программу заново.</p><button id="original">Вернуть исходный код</button></details><div class="line"><button id="exitRoom">← В город</button></div>';
 $('#mission').value=taskId;$('#mission').onchange=e=>{taskId=+e.target.value;showLab()};$('#nextTask').disabled=taskId===4;$('#nextTask').onclick=()=>{taskId++;showLab()};let editor=$('#code');editor.value=record.drafts[taskId]??starter;editor.oninput=()=>{record.drafts[taskId]=editor.value;keep();if(running||stepping)resetBot()};editor.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();editor.setRangeText('  ',editor.selectionStart,editor.selectionEnd,'end');editor.oninput()}if(e.ctrlKey&&e.key==='Enter')$('#execute').click()};
 $('#original').onclick=()=>{editor.value=starter;editor.oninput();resetBot()};$('#execute').onclick=()=>{resetBot();try{program=compile(editor.value);running=true}catch(e){status(e.message)}};$('#single').onclick=()=>{try{if(!stepping&&!running){resetBot();program=compile(editor.value)}running=false;stepping=true;tickBot();if(stepping&&!program.length)tickBot()}catch(e){status(e.message)}};$('#restart').onclick=resetBot;$('#fast').onclick=e=>{speed=speed===1?2:1;e.target.textContent='×'+speed};$('#exitRoom').onclick=exitRoom;setupBoard()}
 function roomFrame(dt){
@@ -1184,6 +1230,150 @@ let gameDelta=0;
 
 wear(record.equip);home();
 
+
+// Industrial terminal: the server owns all credits, orders and production.
+(()=>{
+ const panel=document.createElement('dialog');
+ panel.id='exchange';document.body.append(panel);
+ const tower=group(city,0,0,-88);
+ const floors=[];
+ for(let n=0;n<12;n++){
+  const tier=group(tower,0,n*4,0);floors.push(tier);
+  box(tier,navy,0,2,0,10-n*.5,4,10-n*.5);
+  box(tier,n%3?mint:rose,0,3.8,0,10.2-n*.5,.34,10.2-n*.5);
+  tier.visible=!n;
+ }
+ const mast=group(tower);
+ cyl(mast,steel,0,3,0,.24,6,.24);
+ orb(mast,rose,0,6,0,.55,.55,.55);
+ function build(count){
+  const level=Math.min(12,1+Math.floor(count/10));
+  floors.forEach((f,i)=>f.visible=i<level);mast.position.y=level*4;
+ }
+ build(0);
+ let data,tab=0,item=1,busy=false,msg='',draft=null,qty=1,price=0,age=0,reserve=10,report,reported=false;
+ const sub=s=>panel.querySelector(s),tabs=['Рынок','Завод','Склад','Город','Журнал'];
+ const icons=['ϟ','⬡','◇','▦','✥'],colors=['#fddd75','#93baff','#efaaff','#67efcc','#ff9678'];
+ const num=x=>x.toLocaleString('ru-RU'),time=t=>new Date(t*1000).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
+ const tag=i=>'<span style="color:'+colors[i]+'">'+icons[i]+' '+data.items[i]+'</span>';
+ const button=(act,label,c='')=>'<button class="'+c+'" data-act="'+act+'">'+label+'</button>';
+ const input=(key,n,max)=>'<input aria-label="'+(key==='qty'?'Количество':'Цена')+'" id="ex'+key+'" type="number" inputmode="numeric" min="1" max="'+max+'" step="1" value="'+n+'">';
+ const owned=()=>data.book.filter(o=>o.uid==='me');
+ const recipe=i=>Object.entries(data.recipes[i][1]).map(([k,v])=>v+' '+icons[k]).join(' + ')||'Солнце';
+ function chart(){
+  const h=data.history.map(r=>r[1][item]).concat(data.prices[item]),min=Math.min(...h),max=Math.max(...h);
+  const points=h.map((v,i)=>[i*400/Math.max(1,h.length-1),max===min?42:78-(v-min)*70/(max-min)].join(',')).join(' ');
+  return '<svg viewBox="0 0 400 88" preserveAspectRatio="none"><path stroke="#34415a" d="M0 12H400M0 44H400M0 76H400"/><polyline fill="none" stroke="'+colors[item]+'" stroke-width="2.3" points="'+(h.length===1?'0,42 400,42':points)+'"/></svg><div class="exRow"><span>До 12 ч · каждые 5 мин</span><span>'+min+' — '+max+' ₭</span></div>';
+ }
+ function market(){
+  const listings=side=>data.book.filter(o=>o.item===item&&o.side===side).sort((a,b)=>(side==='buy'?-1:1)*(a.price-b.price)||a.id-b.id);
+  const list=side=>listings(side).map(o=>button('price:'+o.price,'<span>'+({city:'Город',player:'Игрок',me:'Моя'})[o.uid]+' · '+o.qty+' шт.</span><strong>'+o.price+' ₭</strong>','exRow')).join('')||'Пока пусто';
+  return '<div class="exPills">'+data.items.map((s,i)=>button('item:'+i,tag(i)+'　'+data.prices[i],i===item?'selected':'')).join('')+'</div><div class="exCols"><div><h2>'+tag(item)+'　'+data.prices[item]+' ₭</h2>'+chart()+
+   '<div class="exBooks"><div>Покупают'+list('buy')+'</div><div>Продают'+list('sell')+'</div></div></div><div><h2>Заявка</h2>На складе '+data.me.goods[item]+' шт. · нажми цену в таблице<div class="exBooks"><label>Количество'+input('qty',qty,500)+'</label><label>₭ за единицу'+input('price',price,10000)+'</label></div><div id="exTotal"></div><div class="exBooks">'+button('buy','Купить','primary')+button('sell','Продать','sell')+'</div><p>Покупка по указанной цене или дешевле. Продажа по ней или дороже. Неисполненный остаток резервируется на 24 ч. Отмена на складе.</p></div></div>';
+ }
+ function factoryView(){
+  const p=data.me;
+  if(!draft)draft=p.plan.slice();
+  return '<div class="exCols"><div><h2>Линии · '+p.lines+' / 4</h2><p>'+p.status+'</p>Выбери рецепт, чтобы добавить шаг.'+
+   data.items.map((x,i)=>button('add:'+i,'<span>'+tag(i)+' × '+data.recipes[i][0]+'</span><span>'+recipe(i)+'　＋</span>','exRow')).join('')+
+   (p.lines<4?button('upgrade','Ещё линия · '+p.lines*300+' ₭ + '+p.lines+' ✥','sell'):'Максимум линий')+'</div><div><h2>Программа робота</h2>Каждые 5 минут линия выполняет один доступный шаг по кругу. Без сырья или при заполнении склада шаг пропускается. Линии работают по очереди даже офлайн.<p>Активно · '+(p.plan.map((x,i)=>(p.cursor===i?'▶':'')+icons[x]).join(' → ')||'пауза')+'</p><div class="exPills">'+draft.map((x,i)=>button('del:'+i,(i+1)+' '+tag(x)+' ×')).join('')+'</div><p>'+draft.length+' / 12 · нажми шаг для удаления. Сохранение пустого плана ставит завод на паузу.</p><div class="exPills">'+button('clear','Очистить')+button('auto','Полный цикл')+button('plan','Сохранить','primary')+'</div></div></div>';
+ }
+ function automation(){
+  const rule=data.me.auto[item];
+  return '<div class="exAuto"><h2>Автопродажа · '+tag(item)+'</h2><p>Раз в цикл робот продаёт свободный остаток по лучшим заявкам покупателей, начиная с самой высокой цены. Резерв защищает сырьё от автопродажи, но завод может его использовать.</p>'+
+    (rule?'Активно · от '+rule.price+' ₭, оставить '+rule.reserve+' шт.':'Отключена')+
+    '<div class="exBooks"><label>Оставить на складе'+input('reserve',reserve,500)+'</label><label>Минимум за шт. · ₭<input id="exMin" type="number" inputmode="numeric" min="1" max="10000" value="'+(rule?.price||data.prices[item])+'"></label></div>'+
+    button('autoSale','Сохранить правило','primary')+(rule?button('stop','Отключить'):'')+'</div>';
+ }
+ function storage(){
+  const p=data.me,a=owned(),reserved=a.filter(o=>o.side==='buy').reduce((s,o)=>s+o.price*o.qty,0);
+  return '<div class="exCols"><div><h2>Свободно / произведено</h2>'+data.items.map((s,i)=>button('trade:'+i,tag(i)+'<span>'+p.goods[i]+' / '+p.made[i]+'　↗</span>','exRow')).join('')+'Выпуск приостанавливается выше 500 единиц каждого товара. Покупки и возвраты принимаются всегда.</div><div><h2>Заявки · '+a.length+' / 16</h2>Резерв покупок '+num(reserved)+' ₭'+(a.map(o=>button('cancel:'+o.id,'<span>'+(o.side==='buy'?'Купить ':'Продать ')+tag(o.item)+' × '+o.qty+' по '+o.price+' · '+(o.expires-data.tick)*5+' мин</span>Отмена','exRow')).join('')||'<p>Открытых заявок нет.</p>')+'</div></div>';
+ }
+ function cityView(){
+  return '<div class="exCols"><div><h2>Смена · '+data.event+'</h2><p>'+(data.rush<0?'Обычный спрос.':'Повышенный спрос на '+tag(data.rush)+'.')+' Следующая смена в '+time((data.tick+12-data.tick%12)*300)+'.</p><p>Город расходует сырьё и обновляет цены по запасам. Порт отправляет и принимает грузы. Городские заявки обновляются раз в 5 минут, сделки игроков исполняются сразу.</p><h2>Сделки</h2>'+data.tape.map(([t,i,n,v,k])=>'<div class="exRow">'+time(t)+' '+tag(i)+' × '+n+' · '+v+' ₭<span>'+({city:'Город',player:'Игроки',transit:'Транзит'})[k]+'</span></div>').join('')+'</div><div><h2>Башня связи</h2><p>Общая стройка на севере за ареной. Каждые 10 дронов добавляют этаж. После 12-го этажа идут поставки на обслуживание.</p><progress max="110" value="'+Math.min(110,data.project)+'"></progress><p>Доставлено '+data.project+' ✥ · твой вклад '+data.me.donated+' ✥</p>'+button('project','Передать 1 дрон за 100 ₭','primary')+'</div></div>';
+ }
+ function journal(){
+  const summary=report?'<h2>Между входами · циклов '+report.cycles+'</h2>Продано на '+num(report.sales)+' ₭ · закуплено на '+num(report.spent)+' ₭<p>Выпуск · '+report.made.map((v,i)=>tag(i)+' × '+v).join('　')+'</p>':'';
+  return summary+'<h2>Оборот за всё время</h2>Продажи '+num(data.me.sales)+' ₭ · закупки '+num(data.me.spent)+' ₭<p>Промышленные кредиты ₭ хранятся на сервере отдельно от монет ◆ магазина. Стартовый капитал 500 ₭ выдаётся один раз.</p>'+data.me.log.map(([t,s])=>'<div class="exRow"><span>'+new Date(t*1000).toLocaleString('ru')+'</span>'+s+'</div>').join('');
+ }
+ function render(){
+  const scroll=sub('.exBody')?.scrollTop||0;
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>2.0</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+   (data?'<div class="exTabs">'+tabs.map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
+   '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal][tab]():'Загрузка рынка…')+'</div>';
+  if(data&&tab===0){
+   sub('.exBody').insertAdjacentHTML('beforeend',automation());
+   sub('#exreserve').min=0;sub('#exreserve').setAttribute('aria-label','Оставить на складе');
+  }
+  sub('#exMsg').textContent=msg;sub('.exBody').scrollTop=scroll;total();timer();
+ }
+ function total(){if(sub('#exTotal'))sub('#exTotal').textContent='Сумма по лимиту · '+num(qty*price)+' ₭'}
+ function timer(){if(data&&sub('#exTimer')){const s=Math.max(0,Math.ceil((data.tick+1)*data.period-Date.now()/1000));sub('#exTimer').textContent='Цикл '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}}
+ async function send(op='view',order=0,quiet=false,minimum=1){
+  if(busy)return;
+  busy=true;panel.setAttribute('aria-busy','true');
+  try{
+   if(op==='view'&&!reported)op='report';
+   data=await reborn.economy(op==='view'||op==='report'?{op}:{op,rev:data.me.rev,item,price:op==='buy'||op==='sell'?price:minimum,qty:op==='buy'||op==='sell'?qty:1,order,plan:op==='plan'?draft:[],reserve:op==='auto'?reserve:0});
+   if(op==='report'){
+    reported=true;report=data.report;
+    if(report?.cycles&&!panel.open&&mode==='city')notify('Завод · '+report.cycles+' циклов · продажи '+report.sales+' ₭ · отчёт на бирже');
+   }
+   age=Date.now();build(data.project);
+   if(!price)price=data.prices[item];
+   if(!quiet)msg=({auto:'Автопродажа включена',stop:'Автопродажа отключена',report:'Счёт загружен',plan:'План принят',upgrade:'Линия запущена',project:'Дрон доставлен',cancel:'Заявка отменена',view:'Данные обновлены'})[op]||'Исполнено '+data.filled+' шт. · остаток смотри на складе';
+   if(panel.open&&(!quiet||!panel.contains(document.activeElement)||document.activeElement.tagName!=='INPUT'))render();
+  }catch(e){msg=typeof e.message==='string'&&!e.message.includes('object Object')?e.message:'Проверь количество и цену';if(panel.open)sub('#exMsg').textContent=msg}
+  finally{age=Date.now();busy=false;panel.removeAttribute('aria-busy')}
+ }
+ function open(n){
+  release();tab=n;draft=null;msg='';render();panel.showModal();send();
+ }
+ panel.oninput=e=>{
+  if(e.target.id==='exprice')price=Number(e.target.value);
+  if(e.target.id==='exqty')qty=Number(e.target.value);
+  if(e.target.id==='exreserve')reserve=Number(e.target.value);
+  total();
+ };
+ panel.onclick=e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const [op,v]=b.dataset.act.split(':'),i=Number(v);
+  if(op==='close')return panel.close();
+  if(busy)return;
+  msg='';
+  if(op==='tab'){tab=i;sub('.exBody').scrollTop=0}
+  else if(op==='item'||op==='trade'){item=i;price=data.prices[i];reserve=data.me.auto[i]?.reserve??10;tab=0}
+  else if(op==='autoSale'){
+   const minimum=Number(sub('#exMin').value);
+   if(!Number.isInteger(reserve)||reserve<0||reserve>500||!Number.isInteger(minimum)||minimum<1||minimum>10000){
+    sub('#exMsg').textContent='Резерв 0–500, цена 1–10 000. Только целые числа.';return
+   }
+   return send('auto',0,false,minimum)
+  }
+  else if(op==='price')price=i;
+  else if(op==='add'){if(draft.length<12)draft.push(i);else msg='Максимум 12 шагов'}
+  else if(op==='del')draft.splice(i,1);
+  else if(op==='auto')draft=[0,0,1,1,2,3,4];
+  else if(op==='clear')draft=[];
+  else{
+   if((op==='buy'||op==='sell')&&(!Number.isInteger(price)||!Number.isInteger(qty)||price<1||qty<1||price>10000||qty>500)){
+    sub('#exMsg').textContent='Количество 1–500, цена 1–10 000. Только целые числа.';return
+   }
+   return send(op,i||0)
+  }
+  render();
+ };
+ window.addEventListener('keydown',e=>{if(panel.open)e.stopImmediatePropagation()},true);
+ $('#marketBtn').onclick=()=>open(0);
+ rooms.addEventListener('click',e=>{if(e.target.closest('.terminalLink'))open(mode==='shop'?0:1)});
+ setInterval(()=>{
+  if(document.hidden)return;
+  if(panel.open){
+   timer();
+   if(Date.now()-age>15000&&!panel.querySelector('input:focus')&&!busy)send('view',0,true);
+  }else if(secret&&Date.now()-age>300000&&!busy){age=Date.now();send('view',0,true)}
+ },1000);
+})();
 
 let last=performance.now();
 function frame(now){

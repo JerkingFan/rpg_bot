@@ -469,7 +469,9 @@ async def _shop_payload(session: AsyncSession, user: User) -> dict:
 # ─────────────────────────── API ───────────────────────────
 
 def create_app(bot: Bot | None = None) -> FastAPI:
+    from webapp.economy import router as economy_router, lifespan
     app = FastAPI(
+        lifespan=lifespan,
         title="Reborn: Испытание",
         docs_url=None,
         redoc_url=None,
@@ -1257,6 +1259,7 @@ def create_app(bot: Bot | None = None) -> FastAPI:
             stats = await get_collection_stats(session, user.id)
             return {"cards": cards, "stats": stats}
 
+    app.include_router(economy_router)
     app.include_router(city_router)
     app.include_router(teacher_router)
 

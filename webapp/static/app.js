@@ -706,7 +706,7 @@
     cityFrame = document.createElement("iframe");
     cityFrame.title = "Неоново";
     cityFrame.allow = "fullscreen; autoplay";
-    cityFrame.src = "/city.html?v=5";
+    cityFrame.src = "/city.html?v=6";
     host.append(cityFrame);
     document.getElementById("app").inert = true;
     document.body.append(host);
@@ -717,6 +717,10 @@
     tg?.BackButton?.show();
   }
   window.rebornCity = {
+    economy(command) {
+      return api("/api/city/economy",{method:"POST",body:JSON.stringify(command),
+        headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(20000)});
+    },
     scope() { return String(state.me.user.id); },
     profile() { return {level:state.me.user.level, done:state.me.today.completed, total:state.me.today.total}; },
     async enter() {

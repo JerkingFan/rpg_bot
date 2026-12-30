@@ -11,6 +11,12 @@ class Base(DeclarativeBase):
     pass
 
 
+class CityEconomy(Base):
+    __tablename__ = "city_economy"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payload: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class User(Base):
     __tablename__ = "users"
 
