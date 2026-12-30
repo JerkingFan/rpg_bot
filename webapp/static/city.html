@@ -1,6 +1,49 @@
 <!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Неоново • Открытый город</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#09081a;color:white;font: bold clamp(12px,1.05vw,18px) Arial;overflow:hidden;user-select:none}main{position:absolute;inset:0 16vw 0 0;overflow:hidden}canvas{display:block}aside{position:absolute;right:0;width:16vw;height:100%;border-left:2px solid #af84ff65;background:#120d29;display:grid;align-content:center;gap:14px;text-align:center;letter-spacing:2px;font: bold 1vw monospace}aside canvas{width:100%;height:72vh}em,small{color:#edff51}section,header,footer,article,#aim,#pop,#end,#tag{position:absolute}section{left:5%;top:50%;transform:translateY(-50%);width:min(35vw,470px);max-height:98vh;overflow:auto;padding:6px}h1,h2{margin:0;font:italic 1000 min(4vw,7vh)/.96 Arial;letter-spacing:-.06em}h1{font-size:min(3.35vw,5.9vh,45px)}h1 em{font-size:1.55em;float:left;margin-right:.1em;line-height:.91}h1 span{display:block;font-size:.45em;letter-spacing:.02em;margin-top:.24em}label{display:flex;align-items:center;justify-content:space-between;margin:1.25vh 0;color:#ddd9fc}input,button,.glass{background:#16122dda;border:1px solid #ffffff30;color:white;border-radius:12px;padding:1em;font:inherit;backdrop-filter:blur(14px)}input{width:64%;padding:.65em}button{cursor:pointer}button:hover{filter:brightness(1.25)}button.go{width:100%;background:#eaff46;color:#100b25;font:italic 1000 min(2vw,3.8vh) Arial;margin:2vh 0 1vh;padding:.65em;box-shadow:0 5px #928e32}button.dot{padding:0;width:min(2.4vw,4.2vh);aspect-ratio:1;border-radius:50%;margin-left:.75vw;border:2px solid #ffffff30}button.on{outline:2px solid white;outline-offset:2px}#opts{margin-top:3vh}#tag{left:69%;transform:translateX(-50%);bottom:6%;letter-spacing:3px}header{top:3%;left:25%;width:50%}footer{bottom:3%;left:3%;width:24%}i{display:block;background:#ffffff20;height:10px;border-radius:6px;overflow:hidden;margin-top:8px}b{display:block;height:100%;background:linear-gradient(90deg,#ff285e,#ff9757)}#life,#time{background:#63ffe1}article{right:2%;bottom:3%;width:34%;line-height:1.4}#answers{display:grid;grid-template-columns:1fr 1fr;gap:6px}#answers div{background:#ffffff14;padding:.5em;border-radius:7px}#aim,#pop,#end{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center}#aim{font:30px monospace;text-shadow:0 0 4px black}#pop{top:25%;color:#eeff59;text-shadow:0 2px 6px black}#end{width:75%;padding:5%}#end button{width:65%}#hud{position:absolute;inset:0;pointer-events:none}#hud strong{position:absolute;top:3%;left:2%;line-height:1.6}#fx{position:absolute;bottom:16%;left:3%;color:#edff51}#hud span{float:right}u{text-decoration:none;position:absolute;pointer-events:none;font:italic 1000 2vw Arial;text-shadow:2px 3px #40154e;animation:fly .85s forwards}@keyframes fly{to{transform:translateY(-90px) scale(1.4);opacity:0}}[hidden]{display:none!important}
+
+#cityUI:has(#labGame){z-index:250}
+#cityUI.indoor #rooms:has(#labGame){inset:2% 2% auto;transform:none;width:96%;height:96%;max-height:none;box-sizing:border-box;padding:0;overflow:hidden;border:1px solid #625287;background:#0c1022;color:#f5f4ff}
+#labGame{height:100%;display:flex;flex-direction:column;font:500 clamp(13px,1.05vw,17px)/1.44 system-ui;text-align:left}
+.labTop{display:flex;align-items:center;gap:6px;padding:8px 12px;background:#1a1936}
+.labTop strong{font:italic 950 19px Arial;color:#ffbadc;margin-right:auto}
+#labGame button{font:700 inherit;min-height:39px;border:1px solid #ffffff29;background:#292948;border-radius:11px;color:#fff;cursor:pointer;padding:7px 12px}
+#rooms #labGame button.active,#labGame #deal{background:#cefc72;color:#132526}
+#labGame b{display:inline;background:none;height:auto;width:auto;font-weight:800;color:#9bffed}
+#labGame button:hover{filter:brightness(1.18)}
+.labGrid{display:grid;grid-template-columns:52% 48%;min-height:0;flex:1}
+#felt,#coach{min-width:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:clamp(12px,2vw,32px);scrollbar-width:thin}
+#felt{text-align:center;background:radial-gradient(ellipse at top,#165451,#103439 55%,#102334);border-right:1px solid #685270}
+#labGame h3{margin:0 0 10px;font:italic 900 clamp(21px,3vw,42px)/1.1 Arial}
+#labGame h4{font:800 clamp(17px,1.6vw,24px)/1.15 system-ui;margin:9px 0}
+#labGame p{font:inherit;margin:9px 0;color:#dce1f6}
+.labTag{color:#baaaff;font-size:11px;letter-spacing:1px;font-weight:800}
+#labGame .good{color:#8ef6c3}
+#labGame .oops{color:#ffbd86}
+.reels,.moves,.cards{display:flex;justify-content:center;gap:clamp(4px,.65vw,12px);margin:10px 0;flex-wrap:wrap}
+.reels span,#labGame .tile{display:grid;place-items:center;box-sizing:border-box;width:16%;max-width:96px;aspect-ratio: .74;border-radius:9px;padding:0;background:linear-gradient(145deg,#fff,#e3edf8);color:#15213a;box-shadow:0 4px 0 #8290a4;font:900 clamp(17px,2.4vw,36px) Arial}
+#labGame .tile.red{color:#c9204a}
+#labGame button.tile:hover{transform:translateY(-4px)}
+.reels span{width:26%;max-width:144px;aspect-ratio:1;font-size:clamp(32px,6vw,86px);background:linear-gradient(#191436,#39224c,#191436);color:#ffe49a;border:2px solid #ffbc69;box-shadow:inset 0 0 14px #df37bd55,0 4px 0 #824139;text-shadow:0 0 18px #ffa56677}
+#labGame .moves button{background:#a5ffe6;color:#102537;font-weight:800}
+.rule{color:#c3e6e1;margin-top:12px}
+.choice{background:#1c233b;margin:8px 0;border-radius:12px;padding:12px;border:1px solid transparent}
+.choice.chosen{border-color:#ad9bff}
+.odds div{display:flex;justify-content:space-between;margin-top:5px}
+#labGame progress{display:block;width:100%;height:7px;accent-color:#73f8d5;margin:4px 0}
+#labGame summary{cursor:pointer;color:#bbdafb;padding:6px 0}
+@media(max-height:500px){
+.labTop{padding:4px 8px}
+#labGame button{font-size:12px;min-height:34px;padding:5px 8px}
+#labGame .tile{max-width:45px}
+.reels span{max-width:72px}
+#labGame h3{font-size:19px;margin:0}
+#felt,#coach{padding:10px}
+.cards{margin:5px 0 9px}
+}
+@media(max-width:600px){.labTop strong{display:none}.labTop{flex-wrap:wrap;gap:3px}.labTop button{flex:1}#labGame .labTop button{padding:4px;font-size:11px}.labGrid{grid-template-columns:1fr;grid-template-rows:50% 50%}}
+@media(prefers-reduced-motion:no-preference){.tile,.reels span{animation:labDeal .22s ease-out}@keyframes labDeal{from{opacity:.3;translate:0 -6px}}}
+
 </style>
 <style>
 :root{--accent:#beff63;--line:#ffffff24}body{font:600 clamp(12px,.96vw,17px) 'Segoe UI',Arial;background:#080e1a}main{right:13vw}aside{width:13vw;background:#060b15;border-color:#263346;font:700 .88vw monospace;letter-spacing:2px;color:#ffcb54}aside canvas{height:auto;max-height:80vh}aside em{color:#74fadc}main.menu:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#050912fa,#070c18ee 32%,transparent 62%),linear-gradient(0deg,#030915ed,transparent 19%,transparent 83%,#04091488);z-index:1}
@@ -593,7 +636,7 @@ for(let i=-3;i<=3;i++){let g=group(walls,i*4.8,0,-5.7);for(let j=0;j<2;j++){let 
 inst(walls);cyl(pedestal,steel,0,.09,0,3.8,.18,3.8);ring(pedestal,mint,0,.19,0,1.71,.033);ring(pedestal,gold,0,1.64,-1.41,1.96,.044).rotation.x=0;
 function indoor(name){leave();mode=name;ui.classList.add('indoor');rooms.hidden=false;museum.visible=musicHall.visible=false;pedestal.visible=name==='shop';lab.visible=!pedestal.visible;enterScene(roomScene);rooms.scrollTop=0}
 function shop(){indoor('shop');chosen=record.equip;roomScene.add(hero);hero.visible=true;pos.set(0,.19,0);legs.forEach(l=>l.rotation.x=0);roomSpin=-.29;showShop()}
-function exitRoom(){wear(record.equip);home()}
+function exitRoom(){if(mode==="chance")rooms.replaceChildren();wear(record.equip);home()}
 function showShop(){
 wear(chosen);let has=record.owned.includes(chosen),active=chosen===record.equip;
 rooms.innerHTML='<small>МАГАЗИН　 /　 ◆ '+record.money+'</small><h3>Примерочная</h3><p>Выбери аксессуар. Надетый предмет останется на персонаже в городе и на арене.</p><div class="goods">'+goods.map(([s,c],i)=>'<button data-gear="'+i+'" class="'+(chosen===i?'active':'')+'">'+s+'<span>'+(record.equip===i?'Надето':record.owned.includes(i)?'В шкафу':c+' ◆')+'</span></button>').join('')+'</div><div class="line"><button id="turnItem">Повернуть</button><button class="action" id="buy">'+(chosen<0?'Выбери вещь':active?'Снять':has?'Надеть':'Купить за '+goods[chosen][1]+' ◆')+'</button></div><div class="line"><button id="exitRoom">← В город</button></div>';
@@ -969,7 +1012,159 @@ cyl(museum,steel,0,.24,0,7.3,.42,7.3);ring(museum,gold,0,.58,0,3.54,.069);
 for(let i=0;i<8;i++){let c=sectors[i],g=group(disk);g.rotation.y=i*pi/4;let mesh=obj(g,new T.CylinderGeometry(3.35,3.35,.25,28,1,false,-pi/8,pi/4),palette2[c],0,.57,0);let number=board(g,''+(c+1),0,.709,2.52,1,1,'transparent','#07152a');number.rotation.x=-pi/2;number.rotation.z=0;let a=group(g);a.rotation.y=pi/8;box(a,navy,0,.703,1.66,.044,.035,3.34)}
 cyl(museum,navy,0,.71,0,1.77,.36,1.77);ring(museum,mint,0,.91,0,.65,.054);spike(museum,cream,0,1.01,3.44,.37,.87).rotation.x=-pi/2;
 for(let i=0;i<4;i++){let g=group(musicHall,i%2?1.58:-1.58,0,i<2?-1.58:1.58);soft(g,steel,0,.3,0,3.06,.53,3.06,.17);let p=soft(g,new T.MeshStandardMaterial({color:palette2[i],emissive:palette2[i],emissiveIntensity:.09}),0,.63,0,2.84,.32,2.84,.153);pads.push(p);let n=board(g,String(i+1),0,.807,0,1.32,1.32,'transparent');n.rotation.x=-pi/2}
-function activity(i){indoor(i===6?'chance':'music');pedestal.visible=lab.visible=false;museum.visible=i===6;musicHall.visible=i===7;if(i===6){experiment=0;spinResult=null;disk.rotation.y=0;spinEnd=0;probUI()}else memoryUI()}
+// Учебное казино. Карты 0..51, достоинства от двойки до туза.
+const chanceLab=(()=>{
+ const ranks='2 3 4 5 6 7 8 9 10 В Д К Т'.split(' '), suits='♠♥♦♣';
+ const pick=a=>a[Math.floor(R()*a.length)], deck=Array.from({length:52},(_,i)=>i);
+ const fmt=x=>Number(x.toFixed(4)).toLocaleString('ru',{maximumFractionDigits:4});
+ const pct=x=>fmt(100*x)+'%', name=c=>ranks[c%13]+suits[Math.floor(c/13)];
+ const card=(c,i=-1)=>'<'+(i<0?'span':'button data-move="'+i+'"')+' class="tile '+(c>=13&&c<39?'red':'')+'">'+name(c)+'</'+(i<0?'span':'button')+'>';
+ const row=a=>a.map(c=>card(c)).join('');
+ const btn=(i,t)=>'<button data-move="'+i+'">'+t+'</button>';
+ const bar=(label,value,extra='')=>'<div class="odds"><div>'+label+'<b>'+pct(value)+'</b></div><progress max="1" value="'+value+'"></progress>'+extra+'</div>';
+ let tab=0,correct=0,total=0,hand,dealer,options,symbols,step,log=[];
+ const titles=['Автоматы','Покер','21','Колесо'];
+ function open(n=0){
+  tab=n;spinResult=null;museum.visible=n===3;
+  if(n===3){probUI();rooms.insertAdjacentHTML('afterbegin','<button id="backLab">← Игровые столы</button>');$('#backLab').onclick=()=>open();rooms.scrollTop=0;return}
+  rooms.innerHTML='<div id="labGame"><div class="labTop"><strong>♠ ШАНС</strong>'+titles.map((t,i)=>'<button data-tab="'+i+'" class="'+(n===i?'active':'')+'">'+t+'</button>').join('')+'<button id="exitRoom">В город ↗</button></div><div class="labGrid"><div id="felt"></div><div id="coach" aria-live="polite"></div></div></div>';
+  rooms.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>open(+b.dataset.tab));
+  $('#exitRoom').onclick=exitRoom;deal();
+ }
+ function draw(){return pick(deck)}
+ function deal(){
+  log=[];step=1;
+  if(tab===0){
+   symbols=['★','♦','☾'].map((s,i)=>({s,n:[2,3,5][i],reward:2+Math.floor(R()*9)}));
+  }else if(tab===1){
+   hand=[];while(hand.length<5){let c=draw();if(!hand.includes(c))hand.push(c)}
+  }else{
+   do{hand=[draw(),draw()]}while(sum(hand).v===21);
+   dealer=[draw()];
+  }
+  show();
+ }
+ function show(feedback='',done=false){
+  const felt=$('#felt'),coach=$('#coach');
+  let body='',rule='',title='',action='';
+  if(tab===0){
+   title='Три барабана';
+   rule='На каждом барабане 10 равновероятных позиций. Выбери символ. Если он появится хотя бы дважды, получишь указанные учебные баллы, иначе 0. Цель — максимум баллов в среднем.';
+   body='<div class="reels">'+(done?hand:['?','?','?']).map(x=>'<span>'+x+'</span>').join('')+'</div>';
+   action=symbols.map(({s,n,reward},i)=>btn(i,s+'　'+n+'/10　× '+reward)).join('');
+  }else if(tab===1){
+   title='Покер · одна замена';
+   rule='Колода из 52 карт. Нажми на одну карту для обмена или оставь руку. Цель — наибольший средний балл. Сброшенная карта не возвращается.';
+   body='<div class="cards">'+hand.map((c,i)=>card(c,done?-1:i)).join('')+'</div><strong>'+labels[rank(hand)]+'</strong>';
+   action=btn(5,'Оставить руку');
+   body+='<details><summary>Баллы за комбинации</summary>'+labels.map((l,i)=>l+' — '+points[i]).join('<br>')+'</details>';
+  }else{
+   title='21 · ход '+step;
+   rule='Ближе к 21, чем дилер. Победа +1, ничья 0, проигрыш −1. Туз даёт 1 или 11, картинки — 10. Карты возвращаются в колоду. Дилер берёт до 17 и останавливается на любых 17 и выше. Без бонуса за 21.';
+   body='Дилер · '+sum(dealer).v+'<div class="cards">'+row(dealer)+'</div>Ты · '+sum(hand).v+(sum(hand).soft?' (туз за 11)':'')+'<div class="cards">'+row(hand)+'</div>';
+   action=btn(0,'Ещё карту')+btn(1,'Стоп');
+  }
+  felt.innerHTML='<h3>'+title+'</h3>'+body+'<div class="moves">'+(done?'<button id="deal">Следующий раунд →</button>':action)+'</div><div class="rule">'+rule+'</div>';
+  coach.innerHTML='<div class="labTag">ВЕРНЫЕ РЕШЕНИЯ　'+correct+' / '+total+'</div>'+(feedback||'<h4>Какой ход выгоднее?</h4><p>'+['Барабаны независимы. Сравни не только частоту символов, но и награду. Например, 50% на 4 балла дают в среднем 2 балла.','После раздачи неизвестны 47 карт. Сколько из них усилят руку и сколько испортят её?','Учитывай и риск перебора, и открытую карту дилера. Если остановиться, дилер всё ещё может перебрать.'][tab]+'</p><p>Выбери ход для разбора. Здесь нет ставок. Баллы нужны только для сравнения решений.</p>')+log.slice(0,-1).reverse().map((s,i)=>'<details><summary>Ход '+(log.length-1-i)+'</summary>'+s+'</details>').join('');
+  rooms.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>move(+b.dataset.move));
+  if(done)$('#deal').onclick=deal;
+  rooms.scrollTop=felt.scrollTop=coach.scrollTop=0;
+ }
+ function review(i,choices,why,result,done=true){
+  const max=Math.max(...choices.map(x=>x.ev)),best=choices.filter(x=>max-x.ev<1e-9),chosen=choices[i],ok=max-chosen.ev<1e-9;
+  total++;if(ok)correct++;
+  const html='<h4 class="'+(ok?'good':'oops')+'">'+(ok?'Верно':'Выгоднее иначе')+' · '+chosen.label+'</h4><p>'+result+'</p><p>'+(best.length>1?'Равноценные ходы':'Лучший ход')+' — '+best.map(x=>x.label).join(', ')+'. '+(ok?'':'Разница в среднем — '+fmt(max-chosen.ev)+' балла за ход.')+'</p>'+why+choices.map((x,j)=>'<div class="choice '+(i===j?'chosen':'')+'"><b>'+x.label+'　 E = '+fmt(x.ev)+'</b>'+x.info+'</div>').join('')+'<p>E — средний балл за много повторов из той же позиции. Оцениваем выбор до розыгрыша.</p>';
+  log.push(html);show(html,done);
+ }
+ const labels=['Старшая карта','Пара','Две пары','Тройка','Стрит','Флеш','Фулл-хаус','Каре','Стрит-флеш'];
+ const points=[0,1,3,5,7,9,12,25,50];
+ function rank(cards){
+  const a=cards.map(c=>c%13).sort((a,b)=>a-b),unique=[...new Set(a)];
+  const flush=cards.every(c=>Math.floor(c/13)===Math.floor(cards[0]/13));
+  const straight=unique.length===5&&(a[4]-a[0]===4||a.join()==='0,1,2,3,12');
+  const k=Math.max(...unique.map(x=>a.filter(y=>y===x).length));
+  return straight&&flush?8:k===4?7:k===3&&unique.length===2?6:flush?5:straight?4:k===3?3:unique.length===3?2:k===2?1:0;
+ }
+ function poker(i){
+  const rest=deck.filter(c=>!hand.includes(c)),before=rank(hand),old=hand.map(name).join(' ');
+  const choices=hand.map((c,j)=>{
+   const counts=labels.map(()=>0);
+   for(const next of rest){const a=hand.slice();a[j]=next;counts[rank(a)]++}
+   const value=counts.reduce((s,n,k)=>s+n*points[k],0);
+   return {label:'Сброс '+name(c),ev:value/47,info:bar('Улучшение',counts.slice(before+1).reduce((a,b)=>a+b,0)/47)+'<details><summary>Расчёт по 47 картам</summary>'+counts.map((n,k)=>n?labels[k]+' · '+n+'/47 × '+points[k]+'<br>':'').join('')+'Сумма — '+value+'/47</details>'};
+  });
+  choices.push({label:'Оставить',ev:points[before],info:'<div>Гарантировано · '+labels[before]+'</div>'});
+  if(i<5)hand[i]=pick(rest);
+  review(i,choices,'<p>Для каждого сброса перебираем 47 замен. Умножаем балл каждой комбинации на её вероятность и складываем.</p>','Было '+old+'. '+(i<5?'Пришла '+name(hand[i])+'. ':'')+labels[rank(hand)]+' · '+points[rank(hand)]+' б.');
+ }
+ function slots(i){
+  const choices=symbols.map(({s,n,reward})=>{
+   const p=n/10,two=3*p*p*(1-p),three=p**3,win=two+three;
+   return {label:s,ev:win*reward,info:bar('Совпадение',win)+'<div>('+pct(two)+' + '+pct(three)+') × '+reward+'</div>'};
+  });
+  const reel=symbols.flatMap(o=>Array(o.n).fill(o.s));
+  hand=[pick(reel),pick(reel),pick(reel)];
+  const z=symbols[i],hits=hand.filter(s=>s===z.s).length;
+  review(i,choices,'<p>Для '+z.s+' вероятность на одном барабане p = '+z.n+'/10. Ровно два совпадения возможны тремя способами. Поэтому P = 3p²(1 − p) + p³. Последнее слагаемое учитывает три совпадения.</p>','Совпадений '+hits+' из 3. Получено '+(hits>=2?z.reward:0)+' б.');
+ }
+ // Туз сначала стоит 1. Вторая координата хранит возможность добавить 10.
+ const value=c=>c%13===12?1:Math.min(10,c%13+2);
+ function plus({v,soft},x){
+  v+=x;
+  if(x===1&&v<=11){v+=10;soft=true}
+  if(v>21&&soft){v-=10;soft=false}
+  return {v,soft};
+ }
+ const sum=a=>a.reduce((s,c)=>plus(s,value(c)),{v:0,soft:false});
+ function calc21(player,up){
+  const dealerMemo=new Map(),playerMemo=new Map();
+  function average(s,fn,len){
+   const out=Array(len).fill(0);
+   for(let x=1;x<=10;x++){
+    const a=fn(plus(s,x)),p=(x===10?4:1)/13;
+    a.forEach((v,i)=>out[i]+=p*v);
+   }
+   return out;
+  }
+  function finish(s){
+   const key=s.v+'-'+s.soft;
+   if(dealerMemo.has(key))return dealerMemo.get(key);
+   const a=s.v>=17?Array.from({length:6},(_,i)=>+(i===Math.min(s.v,22)-17)):average(s,finish,6);
+   dealerMemo.set(key,a);return a;
+  }
+  const dist=finish(up),ev=a=>a[0]-a[2];
+  function stand(s){
+   const out=[0,0,0];
+   dist.forEach((p,i)=>out[i===5||i+17<s.v?0:i+17===s.v?1:2]+=p);
+   return out;
+  }
+  function best(s){
+   if(s.v>21)return [0,0,1];
+   const key=s.v+'-'+s.soft;
+   if(playerMemo.has(key))return playerMemo.get(key);
+   const stop=stand(s),hit=s.v===21?stop:average(s,best,3);
+   const a=ev(hit)>ev(stop)?hit:stop;playerMemo.set(key,a);return a;
+  }
+  const bust=deck.filter(c=>plus(player,value(c)).v>21).length;
+  const choices=[average(player,best,3),stand(player)].map((a,i)=>({label:i?'Стоп':'Ещё карту',ev:ev(a),info:bar('Победа',a[0])+'Ничья '+pct(a[1])+' · проигрыш '+pct(a[2])}));
+  return {choices,bust,dist};
+ }
+ function blackjack(i){
+  const player=sum(hand),{choices,bust,dist}=calc21(player,sum(dealer));
+  let result='Было '+player.v+' против '+name(dealer[0])+'. ';
+  if(!i){hand.push(draw());result+='Пришла '+name(hand.at(-1))+'. '}
+  const v=sum(hand).v,done=i===1||v>=21;
+  if(done&&v<=21)while(sum(dealer).v<17)dealer.push(draw());
+  const d=sum(dealer).v;
+  result+=v>21?'Перебор · −1':!done?'Теперь '+v+'. Выбери следующий ход.':d>21||v>d?'Победа · +1':v===d?'Ничья · 0':'Проигрыш · −1';
+  if(!done)step++;
+  review(i,choices,'<p>Из 52 карт '+bust+' дают немедленный перебор ('+pct(bust/52)+'). Риск перебора дилера при доигрывании — '+pct(dist[5])+'.</p><p>Из вероятности победы вычитаем вероятность проигрыша. Для «Ещё карту» учитываем все следующие карты и лучший выбор после каждой.</p><details><summary>Итоги дилера</summary>'+dist.map((p,j)=>bar(j===5?'Перебор':17+j,p)).join('')+'</details>',result,done);
+ }
+ function move(i){[slots,poker,blackjack][tab](i)}
+ return {open};
+})();
+
+function activity(i){indoor(i===6?'chance':'music');pedestal.visible=lab.visible=false;museum.visible=i===6;musicHall.visible=i===7;if(i===6){experiment=0;spinResult=null;disk.rotation.y=0;spinEnd=0;chanceLab.open()}else memoryUI()}
 function probUI(){rooms.innerHTML='<small>ШАНС　 /　 ЛАБОРАТОРИЯ ВЕРОЯТНОСТЕЙ</small><h3>Колесо шанса</h3><p>Все 8 секторов равновероятны. Вероятность цвета равна числу его секторов, делённому на 8. Ставок нет.</p><div class="line"><select id="colorPick">'+words.map((s,i)=>'<option value="'+i+'">'+(i+1)+' · '+s+'</option>').join('')+'</select></div><div class="stat" id="probStats"></div><div class="line"><button class="action" id="oneSpin">Крутить</button><button id="manySpin">1000 опытов</button><button id="zeroSpin">Сброс</button></div><div class="note" id="spinNote">Какая доля выпадений будет у выбранного цвета?</div><p>За совпадение дают 3 условных очка, за промах снимают 1. Каков средний результат за ход?</p><div class="line"><button data-ev="-1">Убыток</button><button data-ev="0">Ноль</button><button data-ev="1">Прибыль</button></div><div id="ev"></div><div class="line"><button id="exitRoom">← В город</button></div>';
 $('#exitRoom').onclick=exitRoom;$('#colorPick').onchange=e=>{experiment=+e.target.value;$('#ev').textContent='';probRead()};
 $('#oneSpin').onclick=()=>{if(spinResult!==null)return;spinResult=Math.floor(R()*8);spinEnd+=pi*6+((2*pi-spinResult*pi/4-spinEnd%(2*pi))+2*pi)%(2*pi);$('#spinNote').textContent='Колесо вращается…'};
