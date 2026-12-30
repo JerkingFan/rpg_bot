@@ -1,9 +1,9 @@
-import {command} from './armada.js?v=34';
-import {capital} from './capital.js?v=34';
-import {frontier} from './frontier.js?v=34';
-import {workshop} from './studio.js?v=34';
-import {explorer} from './voyager.js?v=34';
-import {settlements} from './colonies.js?v=34';
+import {command} from './armada.js?v=35';
+import {capital} from './capital.js?v=35';
+import {frontier} from './frontier.js?v=35';
+import {workshop} from './studio.js?v=35';
+import {explorer} from './voyager.js?v=35';
+import {settlements} from './colonies.js?v=35';
 const $=id=>document.getElementById(id);
 const titles=['Неоново','Селена','Арес'],planet=['Земля','Луна','Марс'],places=['city','selene','ares'];
 titles[11]='Аврора';titles[12]='Базальт';planet[11]=planet[12]='Колония';places[11]='aurora';places[12]='basalt';
@@ -95,7 +95,7 @@ export function expedition(api){
   if(!data)return;
   const p=data.me,j=F.job,firm=data.civic.company;
   $('orbTitle').textContent=titles[zone]+'   /   '+p.cash+' ₭';
-  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python','Акции','Колонии','Флот'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
+  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python','Акции','Колонии','Флот','Практика'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
   let h='';
   if(tab===0){
    if(j){
@@ -155,6 +155,7 @@ export function expedition(api){
   if(tab===7)h=pioneer.view(zone);
   if(tab===8)h=fleet34.show(data);
   content.innerHTML=h;
+  if(tab===9)practice35(data);
   if(tab===8)fleet34.bind(data,render,post);
   if(tab===6)exchange.bind(data,render,(...args)=>post(...args).catch(e=>status.textContent=e.message));
   if(tab===5)studio.bind(data,F,api,r=>{accept(r);if(tab===5)render()});
@@ -268,4 +269,39 @@ export function expedition(api){
   telemetry:()=>flight?.free?explore.telemetry():undefined,
   peers:(players,id)=>{if(flight?.free)explore.peers(players,id)},
   space:()=>zone!==0||!!flight,place:()=>flight?'flight':places[zone]}
+}
+
+function practice35(d){
+ const a=d.armada,cap=a.hulls[0][2],n=cap+1+(d.tick%cap),fee=12;
+ const i=d.tick%5,price=(j,s)=>Math.max(2,Math.floor((a.base[i]*(48-a.markets[j][i]+s)+15)/32));
+ const src=a.markets.findIndex(m=>m[i]>=1),dst=a.markets.findIndex((m,j)=>j!==src&&m[i]<36);
+ const tasks=[
+ ['Логистика','С Земли на Аврору нужно перевезти '+n+' ед. груза. Транспорт «Кит» вмещает '+cap+'. Сколько минимум рейсов в одну сторону с грузом?',Math.ceil(n/cap),'Остаток тоже требует рейса.',n+' ÷ '+cap+' округляем вверх.'],
+ ['Флот','Три транспорта летят одним флотом с Земли на Аврору. Заправка стоит '+fee+' ₭ за весь флот в одну сторону. Сколько стоит путь туда и обратно?',2*fee,'Платим за флот, а не за число кораблей.',fee+' × 2 = '+2*fee+' ₭.'],
+ ['Биржа','Компания распределяет '+(d.tick%9+1)*100+' ₭ на 100 размещённых акций. У тебя 7 акций. Сколько ₭ ты получишь?',7*(d.tick%9+1),'Сначала найди выплату за одну акцию.','Твоя доля — 7/100. Общую выплату умножаем на 0,07.'],
+ ['Геометрия','Модуль станции имеет форму прямоугольного параллелепипеда 6 × 4 × '+(3+d.tick%5)+' м. Каков объём в м³?',24*(3+d.tick%5),'Найди площадь пола и умножь на высоту.','Объём равен произведению трёх измерений.']
+ ];
+ if(src>=0&&dst>=0){
+  const buy=price(src,0),sell=Math.floor(.8*price(dst,-1)),cost=4*(1+Math.floor(Math.abs(dst-src)/3));
+  tasks.unshift(['Торговля','Текущие цены · '+d.items[i]+'. Покупка 1 шт. в порту «'+a.names[src]+'» за '+buy+' ₭, продажа в порту «'+a.names[dst]+'» за '+sell+' ₭. Топливо '+cost+' ₭. Какова прибыль за рейс? Убыток запиши со знаком минус.',sell-buy-cost,'Вычти из выручки обе статьи расходов.',sell+' − '+buy+' − '+cost+' = '+(sell-buy-cost)+' ₭.'])
+ }
+ const root=$('orbContent'),key='practice35:'+d.me.code+':'+d.tick;
+ let done=[];
+ try{done=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
+ function draw(j){
+  const [topic,text,answer,hint,why]=tasks[j];
+  root.innerHTML='<div class="row">'+tasks.map(([x],k)=>'<button data-lesson="'+k+'" class="'+(k===j?'hot':'')+'">'+(done.includes(x)?'✓ ':'')+x+'</button>').join('')+'</div><div class="banner"><span class="tag">ПРАКТИКА　/　'+done.length+' из '+tasks.length+' за цикл</span><p>'+text+'</p><form id="solve35" class="row"><input aria-label="Ответ" placeholder="Ответ" required autocomplete="off" style="user-select:text;width:120px"><button class="hot">Проверить</button><button type="button" id="hint35">Подсказка</button></form><p id="proof35" aria-live="polite"></p></div><p>Учебный расчёт без списаний. Набор меняется каждые 5 минут. На открытой задаче время не ограничено.</p>';
+  root.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>draw(+b.dataset.lesson));
+  $('hint35').onclick=()=>$('proof35').textContent=hint;
+  $('solve35').onsubmit=e=>{
+   e.preventDefault();const raw=e.target.querySelector('input').value.trim().replace('−','-').replace(',','.');
+   if(!raw||Number(raw)!==answer){$('proof35').textContent='Попробуй ещё. '+hint;return}
+   if(!done.includes(topic))done.push(topic);
+   try{localStorage.setItem(key,JSON.stringify(done))}catch{}
+   draw(j);$('proof35').textContent='Верно! Ответ '+answer+'. '+why;
+   $('solve35').innerHTML='<button type="button" id="next35">Дальше →</button>';
+   $('next35').onclick=()=>draw((j+1)%tasks.length)
+  }
+ }
+ draw(0)
 }

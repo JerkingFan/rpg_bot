@@ -35,8 +35,8 @@ export function chanceRoom(rooms,open,exit){
  let rounds=0,bank=20,history=[],session=0;
  const find=id=>rooms.querySelector('#'+id);
  function mount(title,content){
-  rooms.innerHTML='<div id="labGame" class="club34"><div class="labTop"><button id="hall34">♠ ШАНС</button><span>'+title+'</span><span style="margin-left:auto">◉ '+bank.toFixed(2)+'　'+rounds+'/20</span><button id="exit34">В город ↗</button></div><div class="floor34">'+content+'</div></div>';
-  find('hall34').onclick=hall;find('exit34').onclick=exit
+  rooms.innerHTML='<div id="labGame" class="club34"><div class="labTop"><button id="hall34">♠ В зал</button><span>'+title+'</span><span style="margin-left:auto">◉ '+bank.toFixed(2)+'　'+rounds+'/20</span><button id="exit34">В город ↗</button></div><div class="floor34">'+content+'</div></div>';
+  find('hall34').onclick=()=>exit(true);find('exit34').onclick=()=>exit(false)
  }
  function hall(){
   session++;
@@ -97,5 +97,5 @@ export function chanceRoom(rooms,open,exit){
    },1250)
   })
  }
- return hall
+ return n=>Number.isInteger(n)?table(n):hall()
 }

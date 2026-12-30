@@ -192,9 +192,16 @@ body.hub aside,body.hub #spin,body.hub #tag,body.hub section,body.hub #hud,body.
 @media(max-aspect-ratio:4/5){#rooms{width:96%;right:2%;top:auto;bottom:1%;transform:none;max-height:50%}#trail{width:42vw}#brand{font-size:21px}#funds{top:10%}#rooms .goods{grid-template-columns:1fr 1fr}#funds{font-size:11px;gap:3px}#funds output{font-size:12px}}
 </style>
 <button id="returnCity">← В город</button>
-<link rel="stylesheet" href="./orbit.css?v=34">
-<link rel="stylesheet" href="./voyager.css?v=34">
-<link rel="stylesheet" href="./ventures.css?v=34"><link rel="stylesheet" href="./armada.css?v=34"><div id="cityUI"><dialog id="mining33"><button id="closeMining33">Закрыть ×</button><div id="deposit33"></div><div id="result33"></div></dialog>
+<link rel="stylesheet" href="./orbit.css?v=35">
+<link rel="stylesheet" href="./voyager.css?v=35">
+<link rel="stylesheet" href="./ventures.css?v=35"><link rel="stylesheet" href="./armada.css?v=35"><style>
+#clubNav{display:none}
+#cityUI.clubWalk>:not(#clubNav,#mobilePad,#call){display:none!important}
+#cityUI.clubWalk #clubNav{position:absolute;display:flex;top:3%;left:3%;width:94%;justify-content:space-between;align-items:center;color:#ffdd9b;text-shadow:0 2px 6px black}
+#clubNav button{pointer-events:auto;background:#29162e;border:1px solid #ffc86199;color:#fff4d9;padding:10px}
+#orbitMenu #orbTabs button[data-cmd="tab:9"]{order:-5}
+#proof35{color:#bcff91}
+</style><div id="cityUI"><dialog id="mining33"><button id="closeMining33">Закрыть ×</button><div id="deposit33"></div><div id="result33"></div></dialog>
 <div id="voyager" hidden>
  <div class="ctrl top"><button id="destination32"></button><span id="speed32"></span><button id="recall32">Домой</button></div>
  <div id="sectorMap" hidden></div><div id="fact32"></div><div id="target32"></div>
@@ -352,4 +359,4 @@ body:has(#chart:not([hidden])) :is(#social,#spaceBar,#feed,#mobilePad){visibilit
 @media(max-aspect-ratio:4/5){#chart .mapColumns{grid-template-columns:1fr;grid-template-rows:47% 53%}#chart #bigmap{width:min(82vw,39vh);height:min(82vw,39vh)}}
 #social{width:max-content!important}#exchange #exMsg:empty{display:none}</style>
 
-<script type="module" src="./neon.js?v=34"></script></html>
+<script type="module" src="./neon.js?v=35"></script></html>

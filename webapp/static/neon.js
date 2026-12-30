@@ -1,4 +1,4 @@
-import {chanceRoom} from './chance.js?v=34';
+import {chanceRoom} from './chance.js?v=35';
 import {buildCity} from './districts.js?v=30';
 
 // q — условие. answer — правильное число или массив допустимых ответов.
@@ -651,7 +651,7 @@ $('#returnCity').onclick=backTown;$('#outfit').onclick=()=>lobby(true);
 function visit(i){if(mode!=="city"||!chart.hidden)return;if(inside){if(near===99)openDesk();return}
 if(i>=8){release();if(cityLots[i-8]?.kind<0||cityLots[i-8]?.building)return openLand(i-8);emit({type:'move',place:'city',x:pos.x,y:pos.y,z:pos.z,a:hero.rotation.y,color:P.hood,hat:P.cap});emit({type:'site',target:i-8});return}
 if(i>=6)return activity(i);if(i>2)return cityEvent(i);if(i===0)lobby();else if(i===1)shop();else if(i===2)factory()}
-$('#call').onclick=()=>visit(near);
+$('#call').onclick=()=>mode==='club'?sit35(seat):visit(near);
 function route(i){focus=i;closeChart();trail()}
 function trail(){let el=$('#trail');el.innerHTML='<strong>Маршрут</strong><span>Победы '+record.wins+'　•　Задачи '+record.won.length+'/5</span>';for(let i of race>=0?[]:focus<0?[0,1,2,6,7]:[focus]){let b=document.createElement('button');b.innerHTML='<em style="color:'+places[i][3]+'">◆</em> '+places[i][0]+' <output style="float:right"></output>';b.dataset.point=i;b.onclick=()=>route(focus===i?-1:i);el.append(b)}if(race>=0){let b=document.createElement('button');b.textContent='Завершить забег';b.onclick=()=>{race=-1;trail()};el.append(b)}if(focus>=0)el.insertAdjacentHTML('beforeend','<span>Нажми ещё раз для отмены</span>')}
 // Street navigation. Build a clearance grid once per change of building footprints.
@@ -857,7 +857,7 @@ for(let i=-3;i<=3;i++){let g=group(walls,i*4.8,0,-5.7);for(let j=0;j<2;j++){let 
 inst(walls);cyl(pedestal,steel,0,.09,0,3.8,.18,3.8);ring(pedestal,mint,0,.19,0,1.71,.033);ring(pedestal,gold,0,1.64,-1.41,1.96,.044).rotation.x=0;
 function indoor(name){leave();mode=name;ui.classList.add('indoor');rooms.hidden=false;museum.visible=musicHall.visible=false;pedestal.visible=name==='shop';lab.visible=!pedestal.visible;enterScene(roomScene);rooms.scrollTop=0}
 function shop(){indoor('shop');chosen=record.equip;roomScene.add(hero);hero.visible=true;pos.set(0,.19,0);legs.forEach(l=>l.rotation.x=0);roomSpin=-.29;showShop()}
-function exitRoom(){if(mode==="chance")rooms.replaceChildren();wear(record.equip);home()}
+function exitRoom(){if(mode==='club'||mode==='chance'){ui.classList.remove('clubWalk');tilt=clubTilt;$('#call').hidden=true}if(mode==="chance")rooms.replaceChildren();wear(record.equip);home()}
 function showShop(){
 wear(chosen);let has=record.owned.includes(chosen),active=chosen===record.equip;
 rooms.innerHTML='<button class="terminalLink">Биржа ↗</button> <small>МАГАЗИН　 /　 ◆ '+record.money+'</small><h3>Примерочная</h3><p>Выбери аксессуар. Надетый предмет останется на персонаже в городе и на арене.</p><div class="goods">'+goods.map(([s,c],i)=>'<button data-gear="'+i+'" class="'+(chosen===i?'active':'')+'">'+s+'<span>'+(record.equip===i?'Надето':record.owned.includes(i)?'В шкафу':c+' ◆')+'</span></button>').join('')+'</div><div class="line"><button id="turnItem">Повернуть</button><button class="action" id="buy">'+(chosen<0?'Выбери вещь':active?'Снять':has?'Надеть':'Купить за '+goods[chosen][1]+' ◆')+'</button></div><div class="line"><button id="exitRoom">← В город</button></div>';
@@ -1002,14 +1002,14 @@ function moveFinger(e){
  f.x=e.clientX;f.y=e.clientY;
  if(mode==='arena'&&playing&&!q){
   yaw-=dx*.005;pitch=clamp(pitch-dy*.004,-.52,.62);
- }else if(mode==='city'&&chart.hidden){
+ }else if((mode==='city'||mode==='club')&&chart.hidden){
   az-=dx*.005;tilt=clamp(tilt+dy*.004,-.08,.96);
  }
 }
 for(const b of [canvas,...document.querySelectorAll('#mobilePad button,#touchFight button')]){
  if(b!==canvas)b.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
  b.addEventListener('pointerdown',e=>{
-  if(b===canvas&&(e.pointerType==='mouse'||!(mode==='city'&&chart.hidden||mode==='arena'&&playing&&!q)))return;
+  if(b===canvas&&(e.pointerType==='mouse'||!((mode==='city'||mode==='club')&&chart.hidden||mode==='arena'&&playing&&!q)))return;
   e.preventDefault();
   if([...fingers.values()].some(f=>f.b===b))return;
   b.setPointerCapture(e.pointerId);
@@ -1031,18 +1031,19 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouch(
 
 const arenaKey=onkeydown,arenaMove=onmousemove,arenaDown=canvas.onpointerdown;
 onkeydown=e=>{
+if(mode==='club'){if(e.code==='Escape')exitRoom();else if(e.code==='KeyE'&&seat>=0&&!e.repeat)sit35(seat);else keys[e.code]=1;return}
 if(mode==='arena'){if(coop&&squadBattle?.pause&&e.code!=='Escape')return;if(e.code==='Escape'&&(!q||coop))backTown();else arenaKey(e);return}
 if(e.code==='Escape'){if(inside){emit({type:'outside'});return}if(riding)return cityEvent(5);if(mode!=='city')exitRoom();else if(!chart.hidden)closeChart();else release();return}
 if(mode==='music'&&!e.repeat&&/^Digit[1-4]$/.test(e.code))tap(+e.code.slice(-1)-1);if(mode!=='city')return;
 if(e.code==='KeyM'&&!e.repeat&&!orbit.space())toggleMap();if(!chart.hidden)return;
 if(e.code==='KeyE'&&!e.repeat&&near>=0){visit(near);return}
 if(e.code==='Space')e.preventDefault();keys[e.code]=1};
-canvas.onpointerdown=e=>{if(mode==='arena')return arenaDown(e);if(mode!=='city'||!chart.hidden)return;ac??=new AudioContext();ac.resume();if(e.pointerType!=='mouse')return;lock();holdMouse=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointerdown=e=>{if(mode==='arena')return arenaDown(e);if(mode!=='city'&&mode!=='club'||!chart.hidden)return;ac??=new AudioContext();ac.resume();if(e.pointerType!=='mouse')return;lock();holdMouse=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
 canvas.onpointermove=e=>{if(mode==='arena'){if(drag!=null){angle+=(e.clientX-drag)*.009;drag=e.clientX}return}
-if(!holdMouse||document.pointerLockElement||mode!=='city')return;az-=(e.clientX-holdMouse[0])*.005;tilt=clamp(tilt+(e.clientY-holdMouse[1])*.004,-.08,.96);holdMouse=[e.clientX,e.clientY]};
+if(!holdMouse||document.pointerLockElement||mode!=='city'&&mode!=='club')return;az-=(e.clientX-holdMouse[0])*.005;tilt=clamp(tilt+(e.clientY-holdMouse[1])*.004,-.08,.96);holdMouse=[e.clientX,e.clientY]};
 canvas.onpointerup=canvas.onpointercancel=()=>{holdMouse=drag=null};
-onmousemove=e=>{if(mode==='arena')arenaMove(e);else if(mode==='city'&&document.pointerLockElement){az-=e.movementX*.003;tilt=clamp(tilt+e.movementY*.003,-.08,.96)}};
-function cityLoop(dt){if(performance.now()>toastUntil)$('#toast').hidden=true;if(inside)indoorsFrame(dt);else if(mode==='city'){if(!orbit.soaring(dt)){if(orbit.space())walkColony(dt);else townFrame(dt)}}else roomFrame(dt);composer.render()}
+onmousemove=e=>{if(mode==='arena')arenaMove(e);else if((mode==='city'||mode==='club')&&document.pointerLockElement){az-=e.movementX*.003;tilt=clamp(tilt+e.movementY*.003,-.08,.96)}};
+function cityLoop(dt){if(performance.now()>toastUntil)$('#toast').hidden=true;if(inside||mode==='club')indoorsFrame(dt);else if(mode==='city'){if(!orbit.soaring(dt)){if(orbit.space())walkColony(dt);else townFrame(dt)}}else roomFrame(dt);composer.render()}
 
 // Клиент общего города
 const multiplayer=true,remotes=new Map,netObjects=new Map,channel=$('#channel'),login=$('#login'),lines=$('#lines');
@@ -1179,7 +1180,7 @@ function backStreet(){
  inside.model.sun.shadow.dispose();clearModel(inside.world);
  inside=null;ui.classList.remove('walking');home();spaceControls()
 }
-function blocked(x,z){return inside.obstacles.some(([a,b,c,d])=>x>a-.34&&x<c+.34&&z>b-.34&&z<d+.34)}
+function blocked(x,z){return (mode==='club'?clubObstacles:inside.obstacles).some(([a,b,c,d])=>x>a-.34&&x<c+.34&&z>b-.34&&z<d+.34)}
 function indoorsFrame(dt){
  const forward=new V(-S(az),0,-C(az)),side=new V(C(az),0,-S(az)),move=walkVector(forward,side);
  if(keys.Space&&pos.y===0)vy=6;vy-=22*dt;pos.y=Math.max(0,pos.y+vy*dt);
@@ -1198,6 +1199,7 @@ function indoorsFrame(dt){
   if(v.x<.32||v.x>19.68||v.z<.32||v.z>15.68){distance=l-.13;break}
  }
  cam.position.copy(pivot).addScaledVector(back,distance);cam.lookAt(pivot);hero.visible=distance>1.25;
+ if(mode==='club')return clubPrompt();
  near=inside.site>=0&&Math.hypot(pos.x-10,pos.z-6)<3.7?99:-1;
  $('#call').hidden=near<0;$('#call').textContent='E　 Заказы и управление';
 }
@@ -1414,7 +1416,86 @@ for(let i=0;i<8;i++){let c=sectors[i],g=group(disk);g.rotation.y=i*pi/4;let mesh
 cyl(museum,navy,0,.71,0,1.77,.36,1.77);ring(museum,mint,0,.91,0,.65,.054);spike(museum,cream,0,1.01,3.44,.37,.87).rotation.x=-pi/2;
 for(let i=0;i<4;i++){let g=group(musicHall,i%2?1.58:-1.58,0,i<2?-1.58:1.58);soft(g,steel,0,.3,0,3.06,.53,3.06,.17);let p=soft(g,new T.MeshStandardMaterial({color:palette2[i],emissive:palette2[i],emissiveIntensity:.09}),0,.63,0,2.84,.32,2.84,.153);pads.push(p);let n=board(g,String(i+1),0,.807,0,1.32,1.32,'transparent');n.rotation.x=-pi/2}
 // Учебное казино. Карты 0..51, достоинства от двойки до туза.
-const hall34=chanceRoom(rooms,n=>chanceLab.open(n),exitRoom);
+let lounge,seat=-1,clubTilt,clubObstacles=[];
+const tables35=['Автоматы','Покер','21','Колесо','Рулетка','Кости','Баккара','Плинко'];
+const spots35=tables35.map((_,i)=>[i%2?15:5,12.5-3.25*Math.floor(i/2)]);
+ui.insertAdjacentHTML('beforeend','<div id="clubNav"><button id="clubBack">← В город</button><span>ШАНС　/　Подойди к столу</span><button id="clubList">Столы</button></div>');
+function makeClub(){
+ const w=new T.Scene();w.background=new T.Color('#110e23');
+ w.add(new T.HemisphereLight(0xffe6ff,0xb19aff,1.8));
+ const lamp=new T.DirectionalLight(0xffecc9,2);lamp.position.set(6,10,5);w.add(lamp);
+ const dark='#1a1631',trim='#bc8356',felt='#12645d',warm=glow('#ffb558');
+ box(w,dark,10,-.13,8,20,.25,16);
+ box(w,'#591e42',10,0,8,5,.03,16);
+ for(const x of [7.6,12.4])box(w,warm,x,.02,8,.04,.02,16);
+ for(const z of [0,16]){
+  box(w,dark,10,3,z,20,6,.2);
+  for(const y of [.2,4.7,5.1])box(w,warm,10,y,z,20,.04,.25)
+ }
+ sign(w,'♠  Ш А Н С  ♦',10,3.55,.18,7,'#ffb65c');
+ sign(w,'КЛУБ ВЕРОЯТНОСТЕЙ',10,2.1,.19,4.6,'#ff96c6');
+ for(const x of [0,20]){
+  box(w,'#341d44',x,3,8,.2,6,16);
+  for(let z=1;z<16;z+=2)box(w,x?pink:blue,x,2.6,z,.3,5.2,.045)
+ }
+ for(let z=2;z<16;z+=4){
+  const light=ring(w,warm,10,5.2,z,1.2,.035);light.rotation.x=pi/2;
+  for(let i=0;i<8;i++)orb(w,warm,10+C(i*pi/4),5.12,z+S(i*pi/4),.12,.32,.12)
+ }
+ spots35.forEach(([x,z],i)=>{
+  const side=x<10?-1:1,accent=i%2?pink:blue;
+  clubObstacles.push([x-1.6,z-1,x+1.6,z+1]);
+  cyl(w,trim,x,.5,z,1.25,1,1.15);
+  cyl(w,accent,x,.92,z,3.2,.07,2);
+  cyl(w,trim,x,1,z,3.25,.13,2.04);
+  cyl(w,felt,x,1.08,z,3.1,.08,1.89);
+  const title=group(w,x,2.5,z);title.rotation.y=-side*.97;
+  box(title,dark,0,0,0,2.9,.75,.1);box(title,accent,0,-.38,0,2.9,.04,.11);
+  sign(title,tables35[i],0,0,.07,2.54,i%2?'#ff8bcc':'#63efff');
+  if([3,4].includes(i)){
+   cyl(w,black,x,1.22,z,1.46,.18,1.46);
+   for(let j=0;j<20;j++)orb(w,j%2?'#d32151':trim,x+.6*C(j*pi/10),1.32,z+.6*S(j*pi/10),.15,.06,.15);
+   cyl(w,warm,x,1.36,z,.14,.28,.14)
+  }else if(i===0||i===7){
+   const machine=group(w,x,1.7,z);machine.rotation.y=-side*1.1;
+   box(machine,'#803460',0,0,0,1.65,1.2,.52);
+   box(machine,black,0,0,.28,1.5,.87,.08);sign(machine,i?'● ● ●':'★ ♦ ★',0,0,.34,1.38,'#ffcd72')
+  }else{
+   for(let j=-1;j<2;j++){
+    box(w,'#fff0ce',x+j*.39,1.15,z,.32,.04,.47).rotation.y=j*.17;
+    cyl(w,j?pink:blue,x+j*.25,1.22,z+.51,.18,.2,.18)
+   }
+  }
+  for(const s of [-1,1]){
+   const a=x+side*2.35,b=z+s*.65;
+   cyl(w,trim,a,.36,b,.21,.72,.21);cyl(w,'#a93264',a,.78,b,.82,.16,.82);
+   clubObstacles.push([a-.38,b-.38,a+.38,b+.38])
+  }
+ });
+ return w
+}
+function stroll35(first=false){
+ if(first){leave();clubTilt=tilt;az=0;tilt=.32;pos=hero.position;pos.set(10,0,11.8);hero.rotation.y=pi;vy=0}
+ release();mode='club';seat=-1;near=-1;spinResult=null;
+ ui.classList.remove('indoor');ui.classList.add('clubWalk');
+ rooms.replaceChildren();rooms.hidden=true;
+ lounge??=makeClub();lounge.add(hero);hero.visible=true;weapon.visible=false;enterScene(lounge);bloom.strength=.24
+}
+function sit35(i){
+ release();mode='chance';ui.classList.remove('clubWalk');ui.classList.add('indoor');
+ rooms.hidden=false;rooms.scrollTop=0;museum.visible=i===3;musicHall.visible=lab.visible=pedestal.visible=false;
+ enterScene(roomScene);experiment=0;spinResult=null;disk.rotation.y=spinEnd=0;
+ if(i<0)hall34();else if(i<4)chanceLab.open(i);else hall34(i)
+}
+$('#clubBack').onclick=exitRoom;$('#clubList').onclick=()=>sit35(-1);
+function clubPrompt(){
+ let distance=3.15;seat=-1;
+ spots35.forEach(([x,z],i)=>{const d=Math.hypot(pos.x-x,pos.z-z);if(d<distance){seat=i;distance=d}});
+ $('#call').hidden=seat<0;$('#call').textContent=seat<0?'':'E　Играть · '+tables35[seat]
+}
+
+
+const hall34=chanceRoom(rooms,n=>sit35(n),walk=>walk?stroll35():exitRoom());
 const chanceLab=(()=>{
  const ranks='2 3 4 5 6 7 8 9 10 В Д К Т'.split(' '), suits='♠♥♦♣';
  const pick=a=>a[Math.floor(R()*a.length)], deck=Array.from({length:52},(_,i)=>i);
@@ -1428,10 +1509,10 @@ const chanceLab=(()=>{
  const titles=['Автоматы','Покер','21','Колесо'];
  function open(n=0){
   tab=n;spinResult=null;museum.visible=n===3;
-  if(n===3){probUI();rooms.insertAdjacentHTML('afterbegin','<button id="backLab">← Игровые столы</button>');$('#backLab').onclick=hall34;rooms.scrollTop=0;return}
+  if(n===3){probUI();rooms.insertAdjacentHTML('afterbegin','<button id="backLab">← Игровые столы</button>');$('#backLab').onclick=()=>stroll35();rooms.scrollTop=0;return}
   rooms.innerHTML='<div id="labGame"><div class="labTop"><button id="hall34">♠ Зал</button>'+titles.map((t,i)=>'<button data-tab="'+i+'" class="'+(n===i?'active':'')+'">'+t+'</button>').join('')+'<button id="exitRoom">В город ↗</button></div><div class="labGrid"><div id="felt"></div><div id="coach" aria-live="polite"></div></div></div>';
   rooms.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>open(+b.dataset.tab));
-  $('#hall34').onclick=hall34;$('#exitRoom').onclick=exitRoom;deal();
+  $('#hall34').onclick=()=>stroll35();$('#exitRoom').onclick=exitRoom;deal();
  }
  function draw(){return pick(deck)}
  function deal(){
@@ -1566,7 +1647,7 @@ const chanceLab=(()=>{
  return {open};
 })();
 
-function activity(i){indoor(i===6?'chance':'music');pedestal.visible=lab.visible=false;museum.visible=i===6;musicHall.visible=i===7;if(i===6){experiment=0;spinResult=null;disk.rotation.y=0;spinEnd=0;hall34()}else memoryUI()}
+function activity(i){if(i===6)return stroll35(true);indoor(i===6?'chance':'music');pedestal.visible=lab.visible=false;museum.visible=i===6;musicHall.visible=i===7;if(i===6){experiment=0;spinResult=null;disk.rotation.y=0;spinEnd=0;hall34()}else memoryUI()}
 function probUI(){rooms.innerHTML='<small>ШАНС　 /　 ЛАБОРАТОРИЯ ВЕРОЯТНОСТЕЙ</small><h3>Колесо шанса</h3><p>Все 8 секторов равновероятны. Вероятность цвета равна числу его секторов, делённому на 8. Ставок нет.</p><div class="line"><select id="colorPick">'+words.map((s,i)=>'<option value="'+i+'">'+(i+1)+' · '+s+'</option>').join('')+'</select></div><div class="stat" id="probStats"></div><div class="line"><button class="action" id="oneSpin">Крутить</button><button id="manySpin">1000 опытов</button><button id="zeroSpin">Сброс</button></div><div class="note" id="spinNote">Какая доля выпадений будет у выбранного цвета?</div><p>За совпадение дают 3 условных очка, за промах снимают 1. Каков средний результат за ход?</p><div class="line"><button data-ev="-1">Убыток</button><button data-ev="0">Ноль</button><button data-ev="1">Прибыль</button></div><div id="ev"></div><div class="line"><button id="exitRoom">← В город</button></div>';
 $('#exitRoom').onclick=exitRoom;$('#colorPick').onchange=e=>{experiment=+e.target.value;$('#ev').textContent='';probRead()};
 $('#oneSpin').onclick=()=>{if(spinResult!==null)return;spinResult=Math.floor(R()*8);spinEnd+=pi*6+((2*pi-spinResult*pi/4-spinEnd%(2*pi))+2*pi)%(2*pi);$('#spinNote').textContent='Колесо вращается…'};
@@ -2024,7 +2105,7 @@ else if(o.kind===0||o.kind===8){
   const scroll=sub('.exBody')?.scrollTop||0;
   panel.dataset.view=tab;
   if(tab===11&&msg==='Данные обновлены')msg='';
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.4</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.5</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+button('tab:11','Обзор',tab===11?'primary':'')+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
    '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment,overview][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
@@ -2131,7 +2212,7 @@ else if(o.kind===0||o.kind===8){
 
 const skyline=panorama({city,group,box,orb,inst,glow});
 const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
-import {expedition} from './orbit.js?v=34';
+import {expedition} from './orbit.js?v=35';
 const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
  hero:()=>hero,net:v=>reborn.economy(v),
  available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),
