@@ -158,7 +158,7 @@ export function frontier(api,post){
   picked=i;panel.showModal();redraw()
  }
  function redraw(){
-  $('deposit33').innerHTML=info(picked,true)+'<p>На складе · '+cost(data.me.goods)+'</p><p>Бур остывает 15 секунд. Станция требует хотя бы одну добычу, колония — действующую станцию.</p>';
+  $('deposit33').innerHTML=info(picked,true)+'<p>На складе · '+cost(data.me.goods)+'</p><p>Бур остывает '+(data.me.career===1?9:15)+' с. '+(data.me.credits>=3?'Лицензия даёт +1 титана. ':'')+' Станция требует хотя бы одну добычу, колония — действующую станцию.</p>';
   $('result33').textContent=''
  }
  async function click(e){

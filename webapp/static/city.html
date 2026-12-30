@@ -192,14 +192,16 @@ body.hub aside,body.hub #spin,body.hub #tag,body.hub section,body.hub #hud,body.
 @media(max-aspect-ratio:4/5){#rooms{width:96%;right:2%;top:auto;bottom:1%;transform:none;max-height:50%}#trail{width:42vw}#brand{font-size:21px}#funds{top:10%}#rooms .goods{grid-template-columns:1fr 1fr}#funds{font-size:11px;gap:3px}#funds output{font-size:12px}}
 </style>
 <button id="returnCity">← В город</button>
-<link rel="stylesheet" href="./orbit.css?v=35">
-<link rel="stylesheet" href="./voyager.css?v=35">
-<link rel="stylesheet" href="./ventures.css?v=35"><link rel="stylesheet" href="./armada.css?v=35"><style>
+<link rel="stylesheet" href="./orbit.css?v=36">
+<link rel="stylesheet" href="./voyager.css?v=36">
+<link rel="stylesheet" href="./ventures.css?v=36"><link rel="stylesheet" href="./armada.css?v=36"><style>
 #clubNav{display:none}
 #cityUI.clubWalk>:not(#clubNav,#mobilePad,#call){display:none!important}
 #cityUI.clubWalk #clubNav{position:absolute;display:flex;top:3%;left:3%;width:94%;justify-content:space-between;align-items:center;color:#ffdd9b;text-shadow:0 2px 6px black}
 #clubNav button{pointer-events:auto;background:#29162e;border:1px solid #ffc86199;color:#fff4d9;padding:10px}
 #orbitMenu #orbTabs button[data-cmd="tab:9"]{order:-5}
+#orbitMenu #orbTabs button[data-cmd="tab:10"]{order:-6}
+#academy36 progress{width:100%;accent-color:#79ffcd;height:10px}#academy36 .tile{margin-bottom:8px}#academy36 h3{margin:8px 0;color:#a6fce3}#academy36 input{user-select:text;min-width:120px}#academy36 output{display:block;color:#ffdd97;white-space:normal}#academy36 #text36{white-space:pre-wrap;overflow-wrap:anywhere}
 #proof35{color:#bcff91}
 </style><div id="cityUI"><dialog id="mining33"><button id="closeMining33">Закрыть ×</button><div id="deposit33"></div><div id="result33"></div></dialog>
 <div id="voyager" hidden>
@@ -208,7 +210,7 @@ body.hub aside,body.hub #spin,body.hub #tag,body.hub section,body.hub #hud,body.
  <div class="ctrl thrust"><button data-engine="KeyW">▲ Тяга</button><button data-engine="KeyS">▼ Назад</button><button data-engine="ShiftLeft">×3</button><button data-engine="Space">Тормоз</button></div>
  <div class="ctrl tools"><button id="action33" hidden>Добыча</button><button id="scan32">Сканировать</button><button id="dock32">Посадка</button><button id="pilot32">Автопилот</button></div>
 </div>
-<button id="orbitOpen" hidden>✦ Орбита</button><button id="pilotHud" hidden></button><button id="pilotAction" hidden></button>
+<button id="orbitOpen" hidden>✦ Академия · Орбита</button><button id="pilotHud" hidden></button><button id="pilotAction" hidden></button>
 <div id="helm" hidden><span>Веди корабль через кольца · WASD или пальцем</span></div>
 <button id="skipLaunch" hidden>Посадка ↓</button>
 <dialog id="orbitMenu"><div class="row"><div><div class="tag">ОРБИТА　 /　 ЛОГИСТИКА</div><b id="orbTitle"></b></div><div><button id="orbReload">↻ Обновить</button> <button id="orbClose">Закрыть ×</button></div></div>
@@ -359,4 +361,4 @@ body:has(#chart:not([hidden])) :is(#social,#spaceBar,#feed,#mobilePad){visibilit
 @media(max-aspect-ratio:4/5){#chart .mapColumns{grid-template-columns:1fr;grid-template-rows:47% 53%}#chart #bigmap{width:min(82vw,39vh);height:min(82vw,39vh)}}
 #social{width:max-content!important}#exchange #exMsg:empty{display:none}</style>
 
-<script type="module" src="./neon.js?v=35"></script></html>
+<script type="module" src="./neon.js?v=36"></script></html>

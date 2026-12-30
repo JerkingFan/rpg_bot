@@ -63,6 +63,8 @@ def act(w,uid,c):
     code=p["code"]
     f=w["companies"].get(code)
     require(f and f["owner"]==code,"Командовать может директор компании")
+    from webapp.academy import research
+    tech=research(w,f)
     s,t,n=state(w),w["tick"],dock(f)
     port,v,i,q=c.target,c.verb,c.item,c.qty
     require(port in PORTS,"Неизвестный порт")
@@ -80,10 +82,12 @@ def act(w,uid,c):
         if c.role==len(n["groups"]):
             n["groups"].append(dict(ships=[0]*3,at=0,to=0,eta=0,start=0,damage=0,cargo=[0]*5,guard=False))
         g=n["groups"][c.role]
-        require(not g["at"] and not g["eta"] and sum(g["ships"])+sum(x["fleet"]==c.role for x in n["queue"])<8,"Флот должен быть на Земле. Лимит 8 кораблей")
+        require(not g["at"] and not g["eta"] and sum(g["ships"])+sum(x["fleet"]==c.role for x in n["queue"])<(10 if tech>=5 else 8),"Проверь лимит кораблей и верни флот на Землю")
         f["cash"]-=cost
         for j,a in enumerate(need):
             f["stock"][j]-=a
+        if tech>=15:
+            duration=max(1,duration-1)
         due=(n["queue"][-1]["due"] if n["queue"] else t)+duration
         n["queue"].append(dict(fleet=c.role,hull=c.theme,due=due))
         msg=f"Верфь · флот {c.role+1} · −{cost} ₭"
@@ -126,6 +130,8 @@ def act(w,uid,c):
         require(c.role<len(n["groups"]),"Выбери флот")
         g=n["groups"][c.role]
         cap,_,hp=stats(g)
+        if tech>=9:
+            cap+=12
         require(hp and not g["eta"] and not any(x["fleet"]==c.role for x in n["queue"]),"Дождись завершения рейса или строительства")
         src=g["at"]
         require(not (g["guard"] and str(src) in s["wars"]),"До окончания боя флот занят")

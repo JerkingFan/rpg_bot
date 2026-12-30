@@ -6,7 +6,7 @@ from database.models import Task, Topic, DailyAssignment
 from services.answer_checker import check_answer
 
 
-async def draw(session, user, seen):
+async def draw(session, user, seen, fresh=False):
     topic = await session.get(Topic, user.current_topic_id) if user.current_topic_id else None
     if topic is None:
         return {"topic": "Тренировка · тема не назначена"}
@@ -22,6 +22,12 @@ async def draw(session, user, seen):
         func.length(func.trim(Task.text)) > 0,
     ).order_by(assigned.desc(), Task.target_user_id.isnot(None).desc())
     # Keep one shuffled cycle per pupil. Never send solutions or the answer key.
+    if fresh:
+        from database.models import CityCredit
+        pool=pool.where(Task.id.not_in(select(CityCredit.task_id).where(CityCredit.uid==user.id)),
+                        Task.id.not_in(select(DailyAssignment.task_id).where(
+                            DailyAssignment.user_id==user.id, DailyAssignment.is_correct.is_(True),
+                            DailyAssignment.is_completed.is_(True))))
     ids = seen.setdefault(topic.id, [])
     row = (await session.execute(pool.where(Task.id.not_in(ids)).order_by(func.random()).limit(1))).first()
     if row is None:
@@ -30,7 +36,7 @@ async def draw(session, user, seen):
     if row is None:
         return {"topic": topic.title, "empty": True}
     ids.append(row.id)
-    return dict(topic=topic.title, text=row.text, expected=row.answer, token=secrets.token_urlsafe(16))
+    return dict(task_id=row.id, topic_id=topic.id, topic=topic.title, text=row.text, expected=row.answer, token=secrets.token_urlsafe(16))
 
 
 def grade(card, value):

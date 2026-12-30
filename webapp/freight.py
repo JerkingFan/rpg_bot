@@ -121,18 +121,20 @@ def settle(w,key,uid,stops,note):
     for node, value in [(src,job["price"]), (dst,-job["price"]-job["fee"])]:
         if node["owner"]:
             civic.ledger(node["firm"], w["tick"], f'{GOODS[job["item"]]} · {value:+} ₭')
-    p["cash"] += job["fee"]
+    from webapp.academy import active
+    bonus=(3 if active(p,0) else 0) if key==uid else (5 if p.get("credits",0)>=10 else 0)
+    p["cash"] += job["fee"]+bonus
     if key != uid:
         p["robot_runs"] = p.get("robot_runs",0)+1
     p["shipments"] = p.get("shipments",0)+1
-    p["pilot_pay"] = p.get("pilot_pay",0)+job["fee"]
+    p["pilot_pay"] = p.get("pilot_pay",0)+job["fee"]+bonus
     log = n.setdefault("log", [])
     log.insert(0,dict(tick=w["tick"], src=src["name"], dst=dst["name"],
                       item=job["item"], price=job["price"], fee=job["fee"]))
     del log[24:]
     n["delivered"] += 1
     del n["jobs"][key]
-    note(w,uid,f'Доставка · +{job["fee"]} ₭')
+    note(w,uid,f'Доставка · +{job["fee"]+bonus} ₭')
 
 
 def tick(w, note):

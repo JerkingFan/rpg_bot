@@ -66,12 +66,15 @@ def act(w,uid,c,note):
             need(asteroid and s["ore"][i-8]>0,"Жила исчерпана. Дождись нового цикла")
             need(time.time()>=p.get("nextMine",0),"Бур остывает")
             need(p["goods"][0]>=1,"Для бура нужна 1 энергия")
-            gain=YIELDS[i-8]
+            from webapp.academy import active
+            gain=list(YIELDS[i-8])
+            if p.get("credits",0)>=3:
+                gain[1]+=1
             need(all(a+n<=500 for a,n in zip(p["goods"],gain)),"На складе мало места")
             p["goods"][0]-=1
             for k,n in enumerate(gain):
                 p["goods"][k]+=n
-            p["nextMine"]=time.time()+15
+            p["nextMine"]=time.time()+(9 if active(p,1) else 15)
             p["mined"]=p.get("mined",0)+1
             s["ore"][i-8]-=1
             msg=f"Добыча · титан +{gain[1]}, кварц +{gain[2]}, энергия {gain[0]-1:+}"

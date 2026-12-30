@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from database.base import async_session
 from database.models import CityEconomy
 from webapp.deps import current_user_id, require_user
-from webapp import civic, parcels, freight, robots, shares, frontier, armada
+from webapp import academy, civic, parcels, freight, robots, shares, frontier, armada
 
 router = APIRouter(prefix="/api/city")
 PERIOD = 300
@@ -32,7 +32,7 @@ PUBLIC = (NPC, PORT)
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight", "robot", "shares", "frontier","armada"] = "view"
+    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight", "robot", "shares", "frontier","armada","career"] = "view"
     program: str = Field(default="", max_length=1800)
     verb: str = Field(default="", max_length=16)
     title: str = Field(default="", max_length=24)
@@ -174,11 +174,13 @@ def produce(p, tick=0):
         p["status"] = "Пауза"
         return
     jobs = []
-    for _ in range(p["lines"]):
+    for _ in range(p["lines"] + int(p.get("credits",0)>=6)):
         for _ in range(len(plan)):
             i = plan[p["cursor"]]
             p["cursor"] = (p["cursor"]+1) % len(plan)
             amount, recipe = RECIPES[i]
+            if i==0 and academy.active(p,2):
+                amount+=1
             if tick and p.get("boost",{}).get(str(i),0) >= tick:
                 amount += 1
             if p["goods"][i]+amount > 500 or any(p["goods"][k] < v for k,v in recipe.items()):
@@ -242,7 +244,12 @@ def apply(w, uid, c):
     filled = None
     check(c.rev == p["rev"], "Состояние изменилось. Обнови терминал.")
     own = [o for o in w["orders"] if o["uid"] == uid]
-    if c.op == "armada":
+    if c.op=="career":
+        level,title,_=academy.CAREERS[c.role]
+        check(p.get("credits",0)>=level,"Сначала реши задачи по назначенной теме")
+        p["career"]=c.role
+        filled="Профессия · "+title
+    elif c.op == "armada":
         filled=armada.act(w,uid,c)
     elif c.op == "shares":
         filled=shares.transact(w,uid,c,note)
@@ -307,7 +314,7 @@ def snapshot(w, uid):
 async def transact(user=None, command=None):
     async with async_session() as db, db.begin():
         if user is not None:
-            await require_user(db, user)
+            pupil=await require_user(db, user)
         # Serialize writers in the DB (SQLite and PostgreSQL), including other processes.
         if command and command.op == "view":
             payload = await db.scalar(select(CityEconomy.payload).where(CityEconomy.id == 1))
@@ -338,9 +345,12 @@ async def transact(user=None, command=None):
                 note(w, uid, "Открыт промышленный счёт · +500 ₭")
             migration = "code" not in w["accounts"][uid]
             civic.register(w,uid)
+            profile=await academy.sync(db,pupil,w["accounts"][uid])
             filled = apply(w, uid, command)
             result = snapshot(w, uid)
-            if command.op in ("manifest", "freight", "report", "robot","shares","frontier","armada"):
+            if command.op in ("manifest", "freight", "report", "robot","shares","frontier","armada","career"):
+                profile["research"]=academy.research(w,w["companies"].get(result["me"].get("firm")))
+                result["academy"]=profile
                 result["armada"] = armada.view(w,result["me"])
                 result["freight"] = freight.view(w, uid)
                 result["listings"] = shares.view(w,result["me"])

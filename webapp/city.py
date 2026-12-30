@@ -366,6 +366,8 @@ def action(p, m, now):
                 if m.get("token") != card["token"]:
                     return
                 ok = grade(card, m.get("v"))
+                if ok:
+                    p["earned_card"] = card
             else:
                 expected = ANSWERS[(b["round"]-1)%len(ANSWERS)]
                 val = m.get("numeric")
@@ -411,6 +413,22 @@ async def lesson(request: Request, user_id: int = Depends(current_user_id)):
     data = await request.json()
     if not isinstance(data, dict):
         raise HTTPException(400)
+    from webapp.academy import record
+    if data.get("academy") is True:
+        if "token" in data:
+            card=p.get("study_card",{})
+            if not card.get("token") or data["token"]!=card["token"]:
+                raise HTTPException(409,"Получи новую задачу")
+            if not grade(card,data.get("value")):
+                return {"ok":False}
+            if not await record(async_session,user_id,card):
+                raise HTTPException(409,"Задание изменилось. Обнови Академию")
+            return {"ok":True}
+        async with async_session() as session:
+            user=await require_user(session,user_id)
+            card=await draw(session,user,p.setdefault("study_seen",{}),fresh=True)
+        p["study_card"]=card
+        return {k:v for k,v in card.items() if k in ("topic","text","token","empty")}
     if data.get("preview") is True:
         async with async_session() as session:
             user = await require_user(session, user_id)
@@ -422,6 +440,8 @@ async def lesson(request: Request, user_id: int = Depends(current_user_id)):
             raise HTTPException(409, "Задание изменилось")
         if "result" not in card:
             card["result"] = grade(card, data.get("value"))
+        if card["result"] and not card.get("credited"):
+            card["credited"]=await record(async_session,user_id,card)
         return {"ok": card["result"]}
     team_round = p["team"]
     match = battle if team_round else None
@@ -521,6 +541,10 @@ async def city_sync(request: Request, user_id: int = Depends(current_user_id)):
                     muted.discard(other["uid"])
             continue
         action(p,m,now)
+    earned = p.pop("earned_card",None)
+    if earned:
+        from webapp.academy import record
+        await record(async_session,user_id,earned)
     roster = [dict(**{k:v.get(k) for k in ("id","name","x","y","z","a","place","team","life","done","color","hat","board")},
                    craft=v.get("craft") if v["place"]=="flight" else None,
                    cargo=v.get("cargo",0)>time.time(), wave=v["waving"]>now) for v in players.values()]

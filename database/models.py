@@ -487,3 +487,11 @@ class BossFight(Base):
     status: Mapped[str] = mapped_column(String(20), default="active")
     started_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class CityCredit(Base):
+    __tablename__ = "city_credits"
+    uid: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    task_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    topic_id: Mapped[int] = mapped_column(Integer)
+    earned_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

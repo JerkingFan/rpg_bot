@@ -84,3 +84,91 @@ class Lessons(unittest.IsolatedAsyncioTestCase):
         city.action(b, dict(msg, token=cards[1]["token"]), 10)
         self.assertEqual(b["bad"], 1)
         self.assertFalse(city.battle["pause"])
+
+
+    async def test_academy_replay_and_new_topic(self):
+        from webapp import academy
+        from database.models import DailyAssignment
+        card=await self.ask(1,academy=True)
+        self.assertEqual(set(card),{"topic","text","token"})
+        self.assertFalse((await self.ask(1,academy=True,token=card["token"],value="77"))["ok"])
+        for _ in range(2):
+            self.assertTrue((await self.ask(1,academy=True,token=card["token"],value="1/2"))["ok"])
+        self.assertTrue((await self.ask(1,academy=True))["empty"])
+        async with self.factory.begin() as s:
+            user=await s.get(User,1)
+            p={}
+            await academy.sync(s,user,p)
+            self.assertEqual(p["credits"],1)
+            s.add(DailyAssignment(user_id=1,task_id=1,is_completed=True,is_correct=True))
+            user.current_topic_id=2
+            await s.flush()
+            info=await academy.sync(s,user,p)
+            self.assertEqual(p["credits"],1)
+            self.assertEqual((info["solved"],info["topic"]),(0,"Куб"))
+
+    async def test_changed_topic_invalidates_card(self):
+        card=await self.ask(1,academy=True)
+        async with self.factory.begin() as s:
+            (await s.get(User,1)).current_topic_id=2
+        with self.assertRaises(HTTPException):
+            await self.ask(1,academy=True,token=card["token"],value="0.5")
+
+    async def test_bot_and_perks(self):
+        from webapp import academy, economy as e
+        from database.models import DailyAssignment
+        w=e.world(10)
+        p=w["accounts"]["1"]=e.account()
+        async with self.factory.begin() as s:
+            s.add(DailyAssignment(user_id=1,task_id=1,is_completed=True,is_correct=True))
+            await s.flush()
+            await academy.sync(s,await s.get(User,1),p)
+            self.assertTrue(academy.active(p,0))
+        c=e.Command(op="career",role=2,rev=p["rev"])
+        with self.assertRaises(HTTPException):
+            e.apply(w,"1",c)
+        p.update(credits=6,plan=[0],lines=1)
+        e.apply(w,"1",c)
+        before=p["goods"][0]
+        e.produce(p)
+        self.assertEqual(p["goods"][0]-before,2*(e.RECIPES[0][0]+1))
+        w["directory"]={"10":"1"}
+        self.assertEqual(academy.research(w,dict(owner="10",team={})),6)
+
+    def test_company_research_and_flight(self):
+        from webapp import economy as e, civic, parcels, armada
+        w=e.world(10)
+        parcels.migrate(w)
+        for uid in ("1","2"):
+            w["accounts"][uid]=e.account()
+            civic.register(w,uid)
+        p=w["accounts"]["1"]
+        def act(verb,op="armada",**kw):
+            e.apply(w,"1",e.Command(op=op,verb=verb,rev=p["rev"],**kw))
+        act("found",op="civic",title="Альфа")
+        f=w["companies"][p["code"]]
+        f.update(stock=[100]*5,cash=1000)
+        p["credits"]=7
+        w["accounts"]["2"]["credits"]=8
+        f["team"]["10002"]={}
+        act("build",theme=2)
+        self.assertEqual(f["navy"]["queue"][0]["due"],13)
+        w["tick"]=13
+        armada.tick(w)
+        act("send",target=1,item=2,reserve=24)
+        f["team"].clear()
+        w["tick"]=14
+        armada.tick(w)
+        self.assertEqual(armada.stock(f,1)[2],24)
+        with self.assertRaises(HTTPException):
+            act("send",target=0,item=2,reserve=24)
+
+    async def test_solo_credit_is_unique(self):
+        from webapp.academy import sync
+        for n in range(2):
+            card=await self.ask(1,nonce=n)
+            await self.ask(1,token=card["token"],value="1/2")
+        async with self.factory.begin() as s:
+            p={}
+            await sync(s,await s.get(User,1),p)
+            self.assertEqual(p["credits"],1)

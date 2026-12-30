@@ -1,9 +1,9 @@
-import {command} from './armada.js?v=35';
-import {capital} from './capital.js?v=35';
-import {frontier} from './frontier.js?v=35';
-import {workshop} from './studio.js?v=35';
-import {explorer} from './voyager.js?v=35';
-import {settlements} from './colonies.js?v=35';
+import {command} from './armada.js?v=36';
+import {capital} from './capital.js?v=36';
+import {frontier} from './frontier.js?v=36';
+import {workshop} from './studio.js?v=36';
+import {explorer} from './voyager.js?v=36';
+import {settlements} from './colonies.js?v=36';
 const $=id=>document.getElementById(id);
 const titles=['Неоново','Селена','Арес'],planet=['Земля','Луна','Марс'],places=['city','selene','ares'];
 titles[11]='Аврора';titles[12]='Базальт';planet[11]=planet[12]='Колония';places[11]='aurora';places[12]='basalt';
@@ -80,6 +80,11 @@ export function expedition(api){
   return true
  }
  function accept(result){
+  if(data&&result.academy&&result.me.credits>data.me.credits&&!menu.open){
+   const unlocked=[...result.academy.careers,...result.academy.permits]
+    .filter(([min])=>min>data.me.credits&&min<=result.me.credits);
+   notify(unlocked.length?'Открыто · '+unlocked.map(x=>x[1]).join(', '):'Академия · '+result.me.credits+' ◆')
+  }
   data=result;F=result.freight;pioneer.refresh(result);worlds.grow(result.frontier.sites);
   refreshAt=Date.now()+20000;
   if(F.planet!==zone&&!flight&&api.available())land(F.planet);
@@ -91,11 +96,61 @@ export function expedition(api){
   const stop=F.job?find(F.job.dst):selected?find(selected.src):find(waypoint);
   return stop&&stop.zone!==zone?find(zone):stop||((zone&&!here(find(zone)))?find(zone):null)
  }
+ let lesson36=null,feedback36='',loading36=false;
+ function academy36(){
+  const p=data.me,a=data.academy,n=p.credits||0;
+  if(!a)return;
+  const next=[...a.careers,...a.permits].sort((x,y)=>x[0]-y[0]).find(x=>x[0]>n);
+  const section=(title,rows,points,jobs=false)=>'<div class="tile"><h3>'+title+'</h3>'+rows.map(([min,label,desc],i)=>{
+   const unlocked=points>=min;
+   return '<div class="row"><b>'+(unlocked?'✓ ':min+' ◆　')+label+'</b>'+(jobs&&unlocked?(p.career===i?'<span class="tag">Активна</span>':'<button data-role36="'+i+'">Выбрать</button>'):'')+'</div><p>'+desc+'</p>'
+  }).join('')+'</div>';
+  if(lesson36&&lesson36.topic!==a.topic)lesson36=null;
+  content.innerHTML='<div id="academy36"><div class="banner"><span class="tag">АКАДЕМИЯ　/　'+n+' ◆　·　'+a.daily+' из бота</span><h3>'+esc(a.topic||'Тема пока не назначена')+'</h3>'+
+   (a.topic?'<progress max="'+Math.max(1,a.total)+'" value="'+a.solved+'"></progress><p>Текущая тема · '+a.solved+' из '+a.total+'</p>':'<p>Попроси преподавателя выбрать тему в боте.</p>')+
+   '<p>'+(next?'До открытия «'+next[1]+'» осталось '+(next[0]-n):'Все личные навыки открыты')+'</p>'+
+   '<output id="feedback36" aria-live="polite">'+esc(feedback36)+'</output>'+
+   (lesson36?'<p id="text36"></p><form id="answer36" class="row"><input placeholder="Твой ответ" maxlength="256" autocomplete="off" required><button class="hot">Проверить</button></form>':'')+
+   '<div class="row">'+(a.total>a.solved?'<button id="new36" class="hot">'+(lesson36?'Другая задача':'Решать по теме')+'</button>':a.topic?(a.total?'Все доступные задачи решены':'Нет задач с проверяемым ответом'):'')+'<button id="daily36">Задания бота ↗</button></div></div>'+
+   '<p>1 уникальная задача = 1 ◆. Засчитываются верные ответы в боте, Академии и на арене. Повторы не дают очков. Домашнее задание сдавай в боте. Профессию можно менять бесплатно, лицензии действуют вместе.</p>'+
+   '<div class="grid">'+section('Профессии',a.careers,n,true)+section('Лицензии и технологии',a.permits,n)+section('Корпорация · '+a.research+' ◆',a.projects,a.research)+'<div class="tile"><h3>Командные исследования</h3><p>Суммируются очки директора и сотрудников после синхронизации с городом. Улучшения действуют, пока команда выполняет условие. Корабли и грузы сохраняются.</p><button data-cmd="tab:8">К флоту →</button></div></div></div>';
+  const say=text=>{feedback36=text;if($('feedback36'))$('feedback36').textContent=text};
+  $('daily36').onclick=()=>{if(parent!==window)parent.document.querySelector('#study-city')?.click();else say('Открой задания в Telegram')};
+  if($('new36'))$('new36').onclick=async()=>{
+   if(loading36||busy)return;
+   loading36=true;say('Получаем задачу…');
+   try{
+    const c=await api.lesson({academy:true});
+    lesson36=c.token?c:null;feedback36=c.token?'Без ограничения времени':'Обнови список задач';
+    if(c.topic!==a.topic||!c.token)await send();else if(tab===10)academy36()
+   }catch(e){say(e.message)}finally{loading36=false}
+  };
+  if(lesson36){
+   $('text36').textContent=lesson36.text;
+   const form=$('answer36');
+   form.onsubmit=async e=>{
+    e.preventDefault();if(loading36||busy)return;
+    loading36=true;say('Проверяем…');
+    try{
+     const r=await api.lesson({academy:true,token:lesson36.token,value:form.querySelector('input').value});
+     if(!r.ok){say('Пока неверно. Проверь вычисления и попробуй снова.');return}
+     lesson36=null;feedback36='Верно! Решение сохранено.';await send();
+     if(tab===10){
+      const unlocked=[...a.careers,...a.permits].filter(x=>n<x[0]&&x[0]<=data.me.credits).map(x=>x[1]);
+      say(feedback36+(unlocked.length?' Открыто · '+unlocked.join(', '):''))
+     }
+    }catch(err){say(err.message)}finally{loading36=false}
+   }
+  }
+  content.querySelectorAll('[data-role36]').forEach(b=>b.onclick=()=>post('career','choose',{role:+b.dataset.role36}).catch(e=>say(e.message)))
+ }
+
+
  function render(){
   if(!data)return;
   const p=data.me,j=F.job,firm=data.civic.company;
-  $('orbTitle').textContent=titles[zone]+'   /   '+p.cash+' ₭';
-  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python','Акции','Колонии','Флот','Практика'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
+  $('orbTitle').textContent=titles[zone]+'   /   '+p.cash+' ₭ · '+(p.credits||0)+' ◆';
+  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python','Акции','Колонии','Флот','Практика','Академия'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
   let h='';
   if(tab===0){
    if(j){
@@ -156,6 +211,7 @@ export function expedition(api){
   if(tab===8)h=fleet34.show(data);
   content.innerHTML=h;
   if(tab===9)practice35(data);
+  if(tab===10)academy36();
   if(tab===8)fleet34.bind(data,render,post);
   if(tab===6)exchange.bind(data,render,(...args)=>post(...args).catch(e=>status.textContent=e.message));
   if(tab===5)studio.bind(data,F,api,r=>{accept(r);if(tab===5)render()});
@@ -196,7 +252,7 @@ export function expedition(api){
   if(!api.available()||flight)return;
   release();tab=n;menu.showModal();render();send()
  }
- $('orbitOpen').onclick=()=>open();$('orbClose').onclick=()=>menu.close();$('orbReload').onclick=()=>send();
+ $('orbitOpen').onclick=()=>open(10);$('orbClose').onclick=()=>menu.close();$('orbReload').onclick=()=>send();
  menu.addEventListener('click',e=>{
   const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;
   if(!cmd||busy)return;

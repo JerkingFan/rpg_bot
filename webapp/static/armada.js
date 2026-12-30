@@ -33,13 +33,14 @@ export function command(){
   }else if(page===1&&f){
    const slots=Array.from({length:Math.min(count+1,3)},(_,i)=>i===count?'Новый флот':'Флот '+(i+1));
    h+=card('Земля · снабжение','<p>'+goods(f.stock)+'</p><p>Личный склад · '+goods(d.me.goods)+'</p>'+row(pick('item34',d.items,item)+field('q34',qty)+btn('supply','Внести в компанию')));
-   h+=card('Очередь · '+f.queue.length+'/5','<p>До 3 флотов, по 8 кораблей. На время постройки флот остаётся на Земле.</p>'+pick('role34',slots,role)+f.queue.map(x=>'<p>'+time(x.due)+' · '+ships[x.hull]+' → '+(x.fleet+1)+'</p>').join(''));
+   h+=card('Очередь · '+f.queue.length+'/5','<p>До 3 флотов, по '+(d.academy.research>=5?10:8)+' кораблей. На время постройки флот остаётся на Земле.</p>'+pick('role34',slots,role)+f.queue.map(x=>'<p>'+time(x.due)+' · '+ships[x.hull]+' → '+(x.fleet+1)+'</p>').join(''));
    a.hulls.forEach(([cost,need,cap,power,hp,duration],i)=>{
-    h+=card(ships[i],'<div class="ship34 s'+i+'"></div><p>Трюм '+cap+' · сила '+power+' · броня '+hp+'</p><p>'+goods(need)+'</p>'+btn('build:'+i,'Построить · '+cost+' ₭ · '+duration*5+' мин',true))
+    h+=card(ships[i],'<div class="ship34 s'+i+'"></div><p>Трюм '+cap+' · сила '+power+' · броня '+hp+'</p><p>'+goods(need)+'</p>'+btn('build:'+i,'Построить · '+cost+' ₭ · '+Math.max(1,duration-(d.academy.research>=15?1:0))*5+' мин',true))
    })
   }else if(page===2&&count){
    role=Math.min(role,count-1);
    const g=f.groups[role],stats=[2,3,4].map(k=>g.ships.reduce((v,n,i)=>v+n*a.hulls[i][k],0));
+   if(d.academy.research>=9)stats[0]+=12;
    h+=card('Флотилия',row(f.groups.map((x,i)=>btn('role:'+i,'Флот '+(i+1),i===role)).join(''))+'<p>'+ships.map((x,i)=>x+' × '+g.ships[i]).join(' · ')+'</p><p>Трюм '+stats[0]+' · базовая сила '+stats[1]+' · броня '+(stats[2]-g.damage)+' / '+stats[2]+'</p>');
    if(g.eta)h+=card(place(g.at)+' → '+place(g.to),'<p>Прибытие '+time(g.eta)+' · '+goods(g.cargo)+'</p><progress max="'+(g.eta-g.start)+'" value="'+(d.tick-g.start)+'"></progress>');
    else if(f.queue.some(x=>x.fleet===role))h+=card('На верфи','<p>Ожидание ввода в строй</p>');
