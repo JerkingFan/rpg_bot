@@ -90,6 +90,28 @@
 }
 @media(max-width:610px){#exchange .exCols{grid-template-columns:1fr}#exchange .exTabs{gap:2px}#exchange .exTabs button{padding:4px}#exTimer{display:none}}
 
+
+#exchange .exTabs{flex-shrink:0;overflow-x:auto;scrollbar-width:thin;touch-action:pan-x}
+#exchange .exHead,#exchange #exMsg{flex-shrink:0}
+#exchange .exTabs button{flex:1 0 auto;padding-inline:8px;white-space:nowrap}
+#exchange .exBody h3{margin:12px 0;font:800 16px system-ui}
+#exchange select{display:block;width:100%;margin:8px 0;background:#233551;color:white;font:inherit;padding:9px;border-radius:8px}
+#exchange button+button{margin-left:2px}
+#exchange label{font:inherit}
+#exchange #exMsg:has(button){background:#172d47;overflow:auto;max-height:28%;border:1px solid #ffc96e}
+#homeGrid{display:grid;grid-template-columns:1.75fr 1fr;height:100%;gap:12px}
+#exchange:has(#homeGrid) .exBody{flex:1;min-height:0}
+#roomStage{border-radius:16px;position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#405680,#131d38 73%);min-height:0}
+#flatCanvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#flatCanvas:active{cursor:grabbing}
+.roomTag{position:absolute;top:8px;left:12px;pointer-events:none;color:#b9daef;font-weight:700}
+#homeTools{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:3px}
+#homeTools .exPills{margin:8px 0;gap:4px}
+#homeTools .exPills button{padding:7px}
+#homeTools [data-act^="paint"]{font-size:20px;line-height:1}
+@media(max-height:500px){#exchange .exTabs button{padding:4px 6px}#exchange .exTabs{gap:2px}#homeGrid{grid-template-columns:1.55fr 1fr}.roomTag{font-size:10px}#homeTools .exPills button{padding:4px}}
+@media(max-aspect-ratio:4/5){#homeGrid{grid-template-columns:1fr;grid-template-rows:55% 45%}}
+
 </style>
 <style>
 :root{--accent:#beff63;--line:#ffffff24}body{font:600 clamp(12px,.96vw,17px) 'Segoe UI',Arial;background:#080e1a}main{right:13vw}aside{width:13vw;background:#060b15;border-color:#263346;font:700 .88vw monospace;letter-spacing:2px;color:#ffcb54}aside canvas{height:auto;max-height:80vh}aside em{color:#74fadc}main.menu:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#050912fa,#070c18ee 32%,transparent 62%),linear-gradient(0deg,#030915ed,transparent 19%,transparent 83%,#04091488);z-index:1}
@@ -156,8 +178,8 @@ body.hub aside,body.hub #spin,body.hub #tag,body.hub section,body.hub #hud,body.
 </style>
 <button id="returnCity">← В город</button>
 <div id="cityUI">
-<div id="brand"><small>НЕОНОВО 2.0 • ПОРТ</small>НЕОН<em>ОВО</em></div><div id="zoneLabel"></div>
-<div id="funds"><button id="marketBtn" style="background:#c9ff73;color:#101933">₭ Биржа</button><button id="night" title="Сменить освещение">☾ Ночь</button><output id="cash"></output><button id="mapKey">Карта　M</button><button id="outfit">Персонаж</button></div>
+<div id="brand"><small>НЕОНОВО 2.1 • ПОРТ</small>НЕОН<em>ОВО</em></div><div id="zoneLabel"></div>
+<div id="funds"><button id="marketBtn" style="background:#c9ff73;color:#101933">₭ Город</button><button id="night" title="Сменить освещение">☾ Ночь</button><output id="cash"></output><button id="mapKey">Карта　M</button><button id="outfit">Персонаж</button></div>
 <canvas id="radar" width="360" height="360"></canvas>
 <div id="tips" class="slab"><kbd>WASD</kbd> бег　 <kbd>Shift</kbd> спринт　 <kbd>Пробел</kbd> прыжок　 <kbd>ЛКМ</kbd> обзор　 <kbd>E</kbd> войти</div>
 <div id="trail" class="slab"></div><button id="call" class="action" hidden></button><div id="toast" class="slab" hidden></div>
@@ -1252,7 +1274,7 @@ wear(record.equip);home();
  }
  build(0);
  let data,tab=0,item=1,busy=false,msg='',draft=null,qty=1,price=0,age=0,reserve=10,report,reported=false;
- const sub=s=>panel.querySelector(s),tabs=['Рынок','Завод','Склад','Город','Журнал'];
+ const sub=s=>panel.querySelector(s),tabs=['Рынок','Завод','Склад','Город','Журнал','Компания','Здания','Банк','Квартира'];
  const icons=['ϟ','⬡','◇','▦','✥'],colors=['#fddd75','#93baff','#efaaff','#67efcc','#ff9678'];
  const num=x=>x.toLocaleString('ru-RU'),time=t=>new Date(t*1000).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
  const tag=i=>'<span style="color:'+colors[i]+'">'+icons[i]+' '+data.items[i]+'</span>';
@@ -1296,15 +1318,217 @@ wear(record.equip);home();
   const summary=report?'<h2>Между входами · циклов '+report.cycles+'</h2>Продано на '+num(report.sales)+' ₭ · закуплено на '+num(report.spent)+' ₭<p>Выпуск · '+report.made.map((v,i)=>tag(i)+' × '+v).join('　')+'</p>':'';
   return summary+'<h2>Оборот за всё время</h2>Продажи '+num(data.me.sales)+' ₭ · закупки '+num(data.me.spent)+' ₭<p>Промышленные кредиты ₭ хранятся на сервере отдельно от монет ◆ магазина. Стартовый капитал 500 ₭ выдаётся один раз.</p>'+data.me.log.map(([t,s])=>'<div class="exRow"><span>'+new Date(t*1000).toLocaleString('ru')+'</span>'+s+'</div>').join('');
  }
+ // Company, bank and housing share the authenticated server ledger.
+ const field=(id,label,v=1)=>'<label>'+label+'<input id="'+id+'" inputmode="numeric" min="1" type="number" value="'+v+'"></label>';
+ const go=(verb,label,target=0,c='')=>button('op-'+verb+':'+target,label,c);
+ const dt=t=>new Date(t*300000).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ const block=(title,body)=>'<div><h2>'+title+'</h2>'+body+'</div>';
+ function company(){
+  const p=data.me,a=data.civic,f=a.company;
+  const jobs=Object.entries(a.jobs).map(([id,j])=>'<div class="exRow"><span>'+a.names[id]+' · '+a.roles[j.role]+' · '+j.wage+' ₭/ч</span>'+(p.offers[id]?'Приглашение получено':go(j.sent?'retract':'apply',j.sent?'Отозвать':'Откликнуться',id))+'</div>').join('');
+  if(!f)return '<div class="exCols">'+block('Открыть компанию','<p>Твой игровой номер №'+p.code+'. Сообщи его директору для приглашения. Одновременно можно быть в одной компании.</p><input id="firmTitle" maxlength="24" placeholder="Название компании">'+go('found','Создать · внести 100 ₭',0,'primary')+'<p>100 ₭ переходят в казну. Для первого бизнеса нужно ещё 80 ₭ и 3 энергии. Директор сам распоряжается средствами.</p>')+
+   block('Предложения работы',(Object.entries(p.offers).map(([id,j])=>'<p>'+a.names[id]+' · '+a.roles[j.role]+' · '+j.wage+' ₭/час</p>'+go('accept','Принять',id,'primary')+go('decline','Отказаться',id)).join('')||'Пока приглашений нет.')+'<h3>Доска вакансий</h3>'+(jobs||'Открытых вакансий пока нет.')+'<p>После отклика дождись приглашения директора и проверь условия. Обновить список можно кнопкой ↻.</p>')+'</div>';
+  const owner=f.owner===p.code;
+  const members=Object.entries(f.team).map(([id,j])=>'<div class="exRow"><span>№'+id+' · '+a.roles[j.role]+' · '+j.wage+' ₭/ч<br>'+(j.end?'Оплата '+dt(j.end):'Пауза · нет средств')+'</span>'+(owner?go('fire','Уволить',id):id===p.code?go('quit','Уйти'):'')+'</div>').join('');
+  return '<div class="exCols">'+block(f.name+' · '+num(f.cash)+' ₭','Директор №'+f.owner+' · твой №'+p.code+
+    (owner?field('firmAmount','Сумма в ₭',100)+go('fund','Пополнить',0,'primary')+go('dividend','Дивиденды'):'')+
+    '<p>Каждый час зарплата переводится из резерва. При нехватке средств новая смена ждёт пополнения. При уходе оплачивается отработанная часть по циклам.</p>'+button('tab:6','К предприятиям ↗','sell')+
+    '<h3>Операции</h3>'+f.log.map(([t,s])=>'<p>'+time(t)+' · '+s+'</p>').join('')+(owner?go('dissolve','Закрыть компанию'):''))+
+    block('Команда · '+Object.keys(f.team).length+' / 12',members+
+    (owner?field('hireCode','Игровой номер ученика','')+'<select id="job">'+a.roles.map((r,i)=>'<option value="'+i+'">'+r+'</option>').join('')+'</select>'+field('wage','Зарплата за час · 1–500 ₭',5)+go('invite','Пригласить',0,'primary')+a.outgoing.map(id=>go('revoke','Отозвать №'+id,id)).join(''):'')+
+    (owner?'<h3>Доска вакансий</h3>'+(f.vacancy?a.roles[f.vacancy.role]+' · '+f.vacancy.wage+' ₭/ч '+go('unlist','Закрыть вакансию')+f.applicants.map(id=>go('offer','Пригласить №'+id,id,'sell')).join(''):'Выбери профессию и оклад выше. Номер для публикации не нужен. '+go('publish','Опубликовать вакансию')):'')+
+    '<p>Каждая разная профессия в активной смене даёт +15% к выручке. Работать можно офлайн.</p>')+'</div>';
+ }
+ function estate(){
+  const a=data.civic,f=a.company,p=data.me,owner=f?.owner===p.code;
+  if(!f)return '<h2>Коммерческая недвижимость</h2>Сначала открой компанию или прими приглашение. '+button('tab:5','Компании');
+  return '<h2>'+f.name+' · казна '+f.cash+' ₭</h2><p>Помещения покупаются компанией. Каждый час предприятие расходует сырьё и выполняет заказ города. Повышенный спрос добавляет 20%. Без сырья выручки нет. Остановка обнуляет текущую смену.</p><div class="exCols">'+block('Склад компании',f.stock.map((n,i)=>'<div class="exRow">'+tag(i)+'　'+n+' шт. <span>У тебя '+p.goods[i]+'</span></div>').join('')+
+   (owner?'<select id="supplyItem">'+data.items.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')+'</select>'+field('units','Со своего склада',3)+go('supply','Передать сырьё',0,'primary'):'') )+
+   a.buildings.map(([name,cost,fee,i,n,gross],k)=>{
+    const b=f.sites[k];
+    return block(name,'<p>'+n+' '+tag(i)+' → '+gross+' ₭/ч до бонусов</p>'+(b?b.status+' · всего '+b.earned+' ₭'+(b.next?'<p>Расчёт '+dt(b.next)+'</p>':''):'Покупка '+cost+' ₭ · запуск '+fee+' ₭')+'<div class="exPills">'+(!owner?'':!b?go('property','Купить здание',k,'primary'):b.next?go('pause','Остановить',k):go('launch',b.opened?'Продолжить':'Открыть за '+fee+' ₭',k,'primary')+go('resell','Продать за '+Math.floor(cost*.75)+' ₭',k))+'</div>');
+   }).join('')+'</div>';
+ }
+ function bank(){
+  const p=data.me,f=data.civic.company,d=p.deposit,l=f?.loan;
+  return '<div class="exCols">'+block('Личный счёт №'+p.code,'Сбережения · '+num(p.savings)+' ₭'+field('savingAmount','Сумма',100)+go('save','Отложить',0,'primary')+go('withdraw','Снять')+
+   '<h3>Вклад на 24 часа</h3>'+(d?'Возврат '+d.return+' ₭ · '+dt(d.end):'<p>От 100 ₭. Доход 1% с округлением вниз. Досрочного снятия нет.</p>'+go('deposit','Внести указанную сумму')))+
+   block('Перевод ученику',field('recipient','Номер получателя','')+field('transferAmount','Сумма',10)+go('transfer','Перевести',0,'sell')+'<p>Проверь игровой номер. Переводы моментальные. Кредиты нельзя обменять на реальные деньги.</p>')+
+   (f&&p.code===f.owner?block('Кредит для бизнеса',l?'К возврату '+l.due+' ₭ · '+dt(l.end)+field('loanAmount','Погасить',l.due)+go('repay','Внести платёж'):'Лимит '+Math.floor(Object.keys(f.sites).reduce((s,i)=>s+data.civic.buildings[i][1],0)/2)+' ₭'+field('loanAmount','Сумма от 10 ₭',50)+go('loan','Получить в казну') ):'')+
+   block('Условия кредита','Компания может занять до половины стоимости зданий. Разовая плата 5% с округлением вверх. Через 24 часа начинаются автосписания из казны до полного возврата, без штрафов. До погашения недоступны дивиденды и продажа зданий.')+'</div>';
+ }
+ let selected=0,homePage=0,disposeRoom=()=>{},pendingOp=null;
+ const paints=['#44c4d6','#78bb69','#da975a','#a585ff','#ed687f','#ebe0b8'];
+ function apartment(){
+  const p=data.me,a=data.civic,obj=p.furniture[selected];
+  const inventory=p.furniture.map((o,i)=>button('select:'+i,(o.x<0?'＋ ':'● ')+a.catalog[o.kind][0],selected===i?'selected':'')).join('');
+  const store=a.catalog.map(([name,cost,w,h],i)=>go('furnish','<span>'+name+' · '+w+'×'+h+'</span>'+cost+' ₭',i,'exRow')).join('');
+  return '<div id="homeGrid"><div id="roomStage"><canvas id="flatCanvas"></canvas><div class="roomTag">Квартира №'+p.code+'　·　10 × 8</div></div><div id="homeTools"><div class="exPills">'+button('home:0','Вещи',!homePage?'primary':'')+button('home:1','Магазин',homePage?'primary':'')+button('home:2','Отделка',homePage===2?'primary':'')+'</div>'+
+   (homePage===1?store:homePage===2?['Северное сияние','Тёплый лофт','Лавандовый вечер'].map((x,i)=>go('theme',x,i,p.theme===i?'primary':'')).join(''):'<h2>'+a.catalog[obj.kind][0]+'</h2>Перетащи вещь или коснись свободной клетки. Плюсом отмечены вещи на хранении.<div class="exPills">'+button('rotate','Повернуть')+(obj.x>=0?button('pack','Убрать'):'')+'</div><div class="exPills">'+paints.map((c,i)=>button('paint:'+i,'<span style="color:'+c+'">●</span>',i===obj.color?'selected':'')).join('')+'</div><div class="exPills">'+inventory+'</div>')+'</div></div>';
+ }
+ function moveObject(changes){
+  const o={...data.me.furniture[selected],...changes};
+  return sendCivic({verb:'move',target:selected,x:o.x,z:o.z,rotation:o.r,color:o.color});
+ }
+ async function sendCivic(payload){
+  if(busy)return;
+  busy=true;
+  panel.setAttribute('aria-busy','true');
+  try{
+   data=await reborn.economy({op:'civic',rev:data.me.rev,...payload});
+   if(payload.verb==='furnish'){selected=data.me.furniture.length-1;homePage=0}
+   msg=payload.verb==='furnish'?'Куплено · коснись пола для размещения':'Сохранено';
+   age=Date.now();
+  }catch(e){msg=e.message.includes('object Object')?'Проверь введённые данные':e.message}
+  finally{busy=false;panel.removeAttribute('aria-busy');if(panel.open)render()}
+ }
+ function civicAction(verb,target){
+  const val=id=>Number(sub('#'+id).value);
+  const c={verb,target};
+  if(verb==='offer'){const j=data.civic.company.vacancy;return sendCivic({verb:'invite',target,amount:j.wage,role:j.role})}
+  if(verb==='publish'){c.role=val('job');c.amount=val('wage')}
+  if(verb==='found')c.title=sub('#firmTitle').value;
+  if(verb==='invite'){c.target=val('hireCode');c.role=val('job')}
+  if(verb==='transfer')c.target=val('recipient');
+  if(verb==='supply')c.item=val('supplyItem');
+  const id={fund:'firmAmount',dividend:'firmAmount',invite:'wage',supply:'units',loan:'loanAmount',repay:'loanAmount',save:'savingAmount',withdraw:'savingAmount',deposit:'savingAmount',transfer:'transferAmount'}[verb];
+  if(id)c.amount=val(id);
+  const prompts={transfer:'Перевести '+c.amount+' ₭ на счёт №'+c.target+'?',loan:'Получить кредит с возвратом '+(c.amount+Math.ceil(c.amount*.05))+' ₭?',quit:'Уйти из компании?',fire:'Завершить договор с №'+target+'?',resell:'Продать здание? Затраты на запуск не возвращаются.',deposit:'Заблокировать '+c.amount+' ₭ на 24 часа?',furnish:'Купить '+data.civic.catalog[target]?.[0]+' за '+data.civic.catalog[target]?.[1]+' ₭?',property:'Купить помещение за '+data.civic.buildings[target]?.[1]+' ₭?'};
+  prompts.dissolve='Закрыть компанию и вернуть остаток казны и склада?';
+  if(!prompts[verb])return sendCivic(c);
+  pendingOp=c;
+  sub('#exMsg').textContent=prompts[verb]+' ';
+  sub('#exMsg').insertAdjacentHTML('beforeend',button('yes','Да','primary')+button('no','Отмена'));
+ }
+
+ let rendererHome;
+ function drawHome(){
+  const p=data.me,stage=sub('#roomStage');
+  if(!rendererHome){
+   rendererHome=new T.WebGLRenderer({antialias:true,alpha:true});
+   rendererHome.setPixelRatio(Math.min(2,devicePixelRatio));
+   rendererHome.shadowMap.enabled=true;
+   rendererHome.shadowMap.type=T.PCFSoftShadowMap;
+  }
+  const renderer=rendererHome,cv=renderer.domElement;
+  cv.id='flatCanvas';sub('#flatCanvas').replaceWith(cv);
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-8,8,7,-7,.1,80);
+  camera.position.set(13,13,16);camera.lookAt(5,.8,4);
+  const wood=['#667d97','#c48f68','#866ba1'][p.theme],wall=['#264869','#744238','#493863'][p.theme],neon=['#46f9ed','#ffc26c','#ff76d8'][p.theme];
+  const materials=new Map(),geos=new Set(),things=[];
+  function part(parent,col,x,y,z,w,h,d,shape=0){
+   const key=col+':'+(shape===3);
+   if(!materials.has(key))materials.set(key,shape===3?new T.MeshBasicMaterial({color:col}):new T.MeshStandardMaterial({color:col,roughness:.72}));
+   const geo=shape===1?new T.SphereGeometry(.5,12,8):shape===2?new T.CylinderGeometry(.5,.42,1,16):new RoundedBoxGeometry(1,1,1,1,.05);
+   geos.add(geo);
+   const m=new T.Mesh(geo,materials.get(key));m.scale.set(w,h,d);m.position.set(x,y,z);m.castShadow=shape!==3;m.receiveShadow=true;parent.add(m);return m
+  }
+  const floor=(...v)=>part(scene,...v);
+  floor('#121a33',5,-.24,4,10.36,.4,8.36);
+  for(let x=0;x<10;x++)for(let z=0;z<8;z++)floor(wood,x+.5,-.06,z+.5,.987,.11,.987);
+  floor(wall,-.09,1.52,4,.18,3.15,8.2);floor(wall,5,1.52,-.09,10,3.15,.18);
+  floor(neon,.015,2.95,4,.05,.05,8,3);floor(neon,5,2.95,.015,10,.05,.05,3);
+  floor('#10162d',5,1.8,.025,5.8,1.8,.08);
+  for(let i=0;i<17;i++){
+   const h=.28+1.1*(.5+.5*Math.cos(45*i));
+   floor('#27365a',2.4+i*.32,.94+h/2,.095,.3,h,.055);
+   for(let j=0;j<h-.18;j+=.23)floor((i+j*10)%3<1?'#ffbf81':neon,2.4+i*.32,1.04+j,.13,.14,.08,.03,3)
+  }
+  for(const x of [2.12,4,6,7.88])floor('#131e39',x,1.8,.17,.085,1.85,.1);
+  for(let i=0;i<3;i++){floor('#101b36',.02,1.8,2+i*1.25,.1,1.47,1);floor(paints[3+i],.09,1.8,2+i*1.25,.05,.95,.64,1)}
+  const dark='#142138',white='#eaf2ff';
+  p.furniture.forEach((o,id)=>{
+   if(o.x<0)return;
+   const g=new T.Group();scene.add(g);things.push(g);g.userData.id=id;
+   let [, ,w,d]=data.civic.catalog[o.kind];if(o.r%2)[w,d]=[d,w];
+   g.position.set(o.x+w/2,0,o.z+d/2);g.rotation.y=o.r*Math.PI/2;
+   const c=paints[o.color],b=(...v)=>part(g,...v);
+   if(id===selected)floor(neon,g.position.x,.014,g.position.z,w-.02,.022,d-.02,3);
+   if(o.kind===0||o.kind===8){
+    b(c,0,.33,0,w0(),.4,.91);b(c,0,.78,-.356,w0(),.74,.22);
+    for(let s of [-1,1])b(c,s*(w0()/2-.1),.59,0,.17,.49,.95);
+    for(let i=0;i<w0();i++)b(white,i-(w0()-1)/2,.58,.055,.73,.11,.66);
+   }else if(o.kind===1){
+    b(c,0,.32,0,.68,.64,.68,2);b('#926854',0,.93,0,.12,1,.12);
+    for(let i=0;i<8;i++)b(i%2?'#64cb96':'#218266',.23*Math.sin(i*2),1.35+.19*Math.cos(i),.23*Math.cos(i*2),.36,.93,.32,1).rotation.z=Math.sin(i*2)*.7;
+   }else if([2,4,9,11].includes(o.kind)){
+    const h=o.kind===2?.5:.84;b(c,0,h,0,1.92,.14,.91);
+    for(let s of [-1,1])b(dark,s*.78,h/2,0,.11,h,.78);
+    if(o.kind===4){b(dark,0,1.32,-.21,1.34,.83,.15);b(neon,0,1.35,-.12,1.22,.62,.03,3);b(dark,0,.95,.22,.85,.08,.31)}
+    if(o.kind===9){b('#127398',0,1.38,0,1.8,.98,.79);b(neon,0,1.9,0,1.87,.08,.85,3);for(let i=0;i<4;i++)b('#ffaa38',i*.36-.6,1.36+.2*Math.cos(i*3),.4,.24,.14,.05,1)}
+    if(o.kind===11)for(let i=0;i<14;i++){b(white,i*.13-.85,.95,0,.115,.08,.78);if(i%3)b(dark,i*.13-.79,1,-.15,.07,.07,.42)}
+   }else if(o.kind===3){
+    b(c,0,.25,0,1.95,.45,2.95);b(white,0,.54,0,1.89,.23,2.85);b(c,0,.69,.38,1.94,.18,2.1);
+    for(let s of [-1,1])b(white,s*.45,.73,-1,.78,.2,.52)
+   }else if(o.kind===5){
+    b(dark,0,.8,0,.84,1.6,.8);for(let y of [.48,1.16]){b(c,0,y,.41,.58,.58,.08,1);b(dark,0,y,.46,.39,.39,.06,1)}
+   }else if(o.kind===6){
+    b(c,0,1.05,-.28,1.95,2.1,.15);
+    for(let i=0;i<4;i++){b(c,0,.15+i*.55,0,1.95,.1,.76);for(let j=0;j<7;j++)b(paints[(i+j)%6],-.8+j*.21,.38+i*.55,.08,.18,.38,.32)}
+   }else if(o.kind===7){
+    b(dark,0,.06,0,.6,.1,.6,2);b(white,0,1,0,.055,2,.055);b(c,0,1.92,0,.83,.62,.83,2);b('#ffffab',0,1.63,0,.54,.12,.54,3)
+   }else if(o.kind===10){
+    b(c,0,.27,0,2.93,.54,.75);b(dark,0,1.28,0,2.69,1.5,.18);b('#284782',0,1.28,.1,2.5,1.32,.04);b(neon,0,1.28,.15,.8,.8,.06,1)
+   }else if(o.kind===14){
+    b(c,0,1,0,.94,2,.78);b(dark,0,1.4,.4,.82,.77,.1);b(neon,0,1.4,.46,.64,.5,.04,3);b(dark,0,.89,.38,.95,.14,.38);b('#ff407a',-.2,1.03,.47,.16,.16,.16,1)
+   }else{
+    const h=o.kind===12?2:.76;b(c,0,h/2,0,.92,h,.88);b(dark,0,h*.57,.45,.87,.04,.03);b(white,.28,h*.4,.47,.06,.22,.05)
+   }
+   function w0(){return o.kind===0?2.91:.96}
+  });
+  scene.add(new T.HemisphereLight('#fffaff','#c0d8ff',1.8));
+  const sun=new T.DirectionalLight('#fff2d6',2.3);sun.position.set(9,14,9);sun.target.position.set(5,0,4);scene.add(sun,sun.target);
+  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0006;
+  function paint(){
+   const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
+   const size=Math.max(6.7,7.55*h/w);camera.top=size;camera.bottom=-size;camera.right=size*w/h;camera.left=-camera.right;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.render(scene,camera)
+  }
+  const observer=new ResizeObserver(paint);observer.observe(stage);paint();
+  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
+  let drag=null;
+  function point(e){
+   const r=cv.getBoundingClientRect();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
+   return ray.ray.intersectPlane(plane,new T.Vector3())
+  }
+  cv.onpointerdown=e=>{
+   if(busy||drag||pendingOp)return;
+   e.preventDefault();cv.setPointerCapture(e.pointerId);
+   const v=point(e),hit=ray.intersectObjects(things,true)[0]?.object.parent;
+   if(hit)selected=hit.userData.id;
+   const o=p.furniture[selected];
+   drag={id:e.pointerId,v,hit,x:o.x,z:o.z,startX:o.x,startZ:o.z};homePage=0;
+  };
+  cv.onpointermove=e=>{
+   if(drag?.id!==e.pointerId||!drag.hit)return;
+   const v=point(e),g=drag.hit;
+   drag.x=drag.startX+Math.round(v.x-drag.v.x);drag.z=drag.startZ+Math.round(v.z-drag.v.z);
+   const o=p.furniture[selected];let [, ,w,d]=data.civic.catalog[o.kind];if(o.r%2)[w,d]=[d,w];
+   drag.x=Math.max(0,Math.min(10-w,drag.x));drag.z=Math.max(0,Math.min(8-d,drag.z));
+   g.position.set(drag.x+w/2,.15,drag.z+d/2);paint()
+  };
+  cv.onpointerup=e=>{
+   if(drag?.id!==e.pointerId)return;
+   const {x,z,hit,v,startX,startZ}=drag;drag=null;
+   if(hit){if(x===startX&&z===startZ)return render();return moveObject({x,z})}
+   if(v.x<0||v.x>=10||v.z<0||v.z>=8)return;
+   moveObject({x:Math.floor(v.x),z:Math.floor(v.z)})
+  };
+  cv.onpointercancel=()=>{drag=null;render()};
+  disposeRoom=()=>{observer.disconnect();cv.onpointerdown=cv.onpointermove=cv.onpointerup=cv.onpointercancel=null;for(const g of geos)g.dispose();for(const m of materials.values())m.dispose();sun.shadow.dispose();disposeRoom=()=>{}};
+ }
+
  function render(){
+  disposeRoom();pendingOp=null;
   const scroll=sub('.exBody')?.scrollTop||0;
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>2.0</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>2.1</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+tabs.map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
-   '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal][tab]():'Загрузка рынка…')+'</div>';
+   '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
    sub('.exBody').insertAdjacentHTML('beforeend',automation());
    sub('#exreserve').min=0;sub('#exreserve').setAttribute('aria-label','Оставить на складе');
   }
+  if(data&&tab===8)drawHome();
+  const active=sub('.exTabs .primary');if(active)active.parentElement.scrollLeft=active.offsetLeft-active.parentElement.clientWidth/2;
   sub('#exMsg').textContent=msg;sub('.exBody').scrollTop=scroll;total();timer();
  }
  function total(){if(sub('#exTotal'))sub('#exTotal').textContent='Сумма по лимиту · '+num(qty*price)+' ₭'}
@@ -1341,6 +1565,14 @@ wear(record.equip);home();
   if(op==='close')return panel.close();
   if(busy)return;
   msg='';
+  if(op==='yes'&&pendingOp){const c=pendingOp;pendingOp=null;return sendCivic(c)}
+  if(op==='no'){pendingOp=null;return render()}
+  if(op.startsWith('op-'))return civicAction(op.slice(3),i);
+  if(op==='home'){homePage=i;return render()}
+  if(op==='select'){selected=i;return render()}
+  if(op==='paint')return moveObject({color:i});
+  if(op==='rotate')return moveObject({r:(data.me.furniture[selected].r+1)%4});
+  if(op==='pack')return moveObject({x:-1,z:0});
   if(op==='tab'){tab=i;sub('.exBody').scrollTop=0}
   else if(op==='item'||op==='trade'){item=i;price=data.prices[i];reserve=data.me.auto[i]?.reserve??10;tab=0}
   else if(op==='autoSale'){
@@ -1364,13 +1596,14 @@ wear(record.equip);home();
   render();
  };
  window.addEventListener('keydown',e=>{if(panel.open)e.stopImmediatePropagation()},true);
+ panel.onclose=()=>{disposeRoom();pendingOp=null};
  $('#marketBtn').onclick=()=>open(0);
  rooms.addEventListener('click',e=>{if(e.target.closest('.terminalLink'))open(mode==='shop'?0:1)});
  setInterval(()=>{
   if(document.hidden)return;
   if(panel.open){
    timer();
-   if(Date.now()-age>15000&&!panel.querySelector('input:focus')&&!busy)send('view',0,true);
+   if(tab<5&&!pendingOp&&Date.now()-age>15000&&!panel.querySelector('input:focus')&&!busy)send('view',0,true);
   }else if(secret&&Date.now()-age>300000&&!busy){age=Date.now();send('view',0,true)}
  },1000);
 })();

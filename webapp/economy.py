@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from database.base import async_session
 from database.models import CityEconomy
 from webapp.deps import current_user_id, require_user
+from webapp import civic
 
 router = APIRouter(prefix="/api/city")
 PERIOD = 300
@@ -31,7 +32,16 @@ PUBLIC = (NPC, PORT)
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop"] = "view"
+    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic"] = "view"
+    verb: str = Field(default="", max_length=16)
+    title: str = Field(default="", max_length=24)
+    target: int = Field(default=0, ge=0, le=99999999)
+    amount: int = Field(default=1, ge=1, le=1000000)
+    role: int = Field(default=0, ge=0, le=2)
+    x: int = Field(default=-1, ge=-1, le=9)
+    z: int = Field(default=0, ge=0, le=7)
+    rotation: int = Field(default=0, ge=0, le=3)
+    color: int = Field(default=0, ge=0, le=5)
     rev: int = -1
     item: int = Field(default=0, ge=0, le=4)
     qty: int = Field(default=1, ge=1, le=500)
@@ -208,6 +218,7 @@ def advance(w, target):
                 produce(p)
         municipal(w)
         sell_surplus(w)
+        civic.tick(w, note)
         w["history"].append([w["tick"]*PERIOD, w["prices"][:], w["volume"]])
         del w["history"][144:]
         w["volume"] = [0]*5
@@ -220,7 +231,9 @@ def apply(w, uid, c):
     filled = None
     check(c.rev == p["rev"], "Состояние изменилось. Обнови терминал.")
     own = [o for o in w["orders"] if o["uid"] == uid]
-    if c.op in ("buy", "sell"):
+    if c.op == "civic":
+        civic.act(w,uid,c,note)
+    elif c.op in ("buy", "sell"):
         check(len(own) < 16, "Лимит 16 открытых заявок")
         check(not any(o["item"] == c.item and o["side"] != c.op and
                       (o["price"] <= c.price if c.op == "buy" else o["price"] >= c.price)
@@ -263,7 +276,7 @@ def snapshot(w, uid):
     p = w["accounts"][uid]
     book = [{**o, "uid": "me" if o["uid"] == uid else "city" if o["uid"] in PUBLIC else "player"}
             for o in w["orders"]]
-    return dict(me=p, book=book, tick=w["tick"], period=PERIOD, items=ITEMS,
+    return dict(me=p, civic=civic.view(w,p), book=book, tick=w["tick"], period=PERIOD, items=ITEMS,
                 prices=w["prices"], recipes=RECIPES, history=w["history"], tape=w["tape"],
                 project=w["project"], event=EVENTS[w["event"]], rush=w["event"]-1)
 
@@ -277,7 +290,7 @@ async def transact(user=None, command=None):
             payload = await db.scalar(select(CityEconomy.payload).where(CityEconomy.id == 1))
             if payload:
                 cached = json.loads(payload)
-                if cached["tick"] >= int(time.time())//PERIOD and str(user) in cached["accounts"]:
+                if cached["tick"] >= int(time.time())//PERIOD and "code" in cached["accounts"].get(str(user),{}):
                     return snapshot(cached, str(user))
         await db.execute(update(CityEconomy).where(CityEconomy.id == 1)
                          .values(id=1))
@@ -299,6 +312,8 @@ async def transact(user=None, command=None):
             if fresh:
                 w["accounts"][uid] = account()
                 note(w, uid, "Открыт промышленный счёт · +500 ₭")
+            migration = "code" not in w["accounts"][uid]
+            civic.register(w,uid)
             filled = apply(w, uid, command)
             result = snapshot(w, uid)
             result["filled"] = filled
@@ -310,7 +325,7 @@ async def transact(user=None, command=None):
                         made=[x-y for x,y in zip(p["made"],last["made"])],
                         sales=p["sales"]-last["sales"], spent=p["spent"]-last["spent"])
                 p["seen"] = dict(tick=w["tick"], made=p["made"][:], sales=p["sales"], spent=p["spent"])
-            if fresh or command.op != "view":
+            if fresh or migration or command.op != "view":
                 before = -1
         if before != w["tick"]:
             row.payload = json.dumps(w, ensure_ascii=False)
