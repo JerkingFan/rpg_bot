@@ -1,9 +1,9 @@
-import {command} from './armada.js?v=36';
-import {capital} from './capital.js?v=36';
-import {frontier} from './frontier.js?v=36';
-import {workshop} from './studio.js?v=36';
-import {explorer} from './voyager.js?v=36';
-import {settlements} from './colonies.js?v=36';
+import {command} from './armada.js?v=40';
+import {capital} from './capital.js?v=40';
+import {frontier} from './frontier.js?v=40';
+import {workshop} from './studio.js?v=40';
+import {explorer} from './voyager.js?v=40';
+import {settlements} from './colonies.js?v=40';
 const $=id=>document.getElementById(id);
 const titles=['Неоново','Селена','Арес'],planet=['Земля','Луна','Марс'],places=['city','selene','ares'];
 titles[11]='Аврора';titles[12]='Базальт';planet[11]=planet[12]='Колония';places[11]='aurora';places[12]='basalt';
@@ -97,6 +97,68 @@ export function expedition(api){
   return stop&&stop.zone!==zone?find(zone):stop||((zone&&!here(find(zone)))?find(zone):null)
  }
  let lesson36=null,feedback36='',loading36=false;
+  let page40=0,tasks40=[],active40=null,started40=0,result40='',pending40=false;
+ function reborn40(){
+  const p=data.me,a=data.passport,b=p.perks,f=data.armada.company;
+  if(!a||!b)return;
+  const panel=(name,body)=>'<div class="tile"><h3>'+esc(name)+'</h3>'+body+'</div>';
+  const nav=['Контракты','Технологии','Компания','Профиль'].map((x,i)=>'<button data-p40="'+i+'" class="'+(page40===i?'hot':'')+'">'+x+'</button>').join('');
+  let h='<div id="path40"><div class="row">'+nav+'</div>';
+  const events=a.events.map(x=>panel(x.title,'<p>'+x.done+' / '+x.need+' · до '+new Date(x.until*300000).toLocaleString('ru')+' · '+(x.paid?'Получено 50 ₭':'Награда 50 ₭')+'</p>')).join('');
+  if(!page40){
+   h+='<div class="banner"><span class="tag">REBORN　/　'+esc(a.group||'Личный маршрут')+'　·　Ур. '+b.level+'　·　'+a.xp+' XP</span><h3>'+esc(data.academy.topic||'Тема не назначена')+'</h3><div class="row"><button id="load40" class="hot">Получить домашние задания</button>'+button('Тренировка','tab:10')+'</div><p>Здесь ответы идут преподавателю. За каждую разную решённую задачу из бота склад получает 1 энергию.</p></div><p id="result40" role="status">'+esc(result40)+'</p>';
+   if(active40){
+    h+=panel('Контракт №'+active40.id,'<p style="white-space:pre-wrap">'+esc(active40.text)+'</p><p>'+(active40.answer_available?'Одна попытка. Штраф за ошибку до '+active40.penalty_preview+' XP.':'Ответ проверит преподаватель.')+'</p><form class="row" id="homework40"><input required maxlength="256" placeholder="Ответ" autocomplete="off"><button class="hot">Сдать в REBORN</button></form>')
+   }
+   h+=tasks40.map((x,i)=>'<button data-task40="'+i+'">№'+x.id+' · '+esc(x.text.slice(0,44))+'</button>').join('')+events
+  }
+  if(page40===1)h+='<p>Достаточно одной темы из списка. Мастерство растёт за сданные задания REBORN. Открытия сохраняются при смене темы.</p><div class="grid">'+a.paths.map((r,i)=>panel((p.tech.includes(i)?'✓ ':'')+r.name,'<p>'+esc(r.topics.join(' или ')||'Ждём тему преподавателя')+' · '+r.score+' / '+r.need+'%</p><progress max="'+r.need+'" value="'+r.score+'"></progress><p>'+esc(r.desc)+'</p>')).join('')+'</div>';
+  if(page40===2)h+=panel('Орбитальный ретранслятор','<p>+8 мест в каждом трюме. Сотрудники могут совмещать специальности. Недостающих специалистов нанимаем на один проект по 80 ₭.</p>'+[1,3,6,7,8].map(i=>'<p>'+a.paths[i].name+' · '+(a.missing.includes(i)?'Подрядчик 80 ₭':'В команде')+'</p>').join('')+(a.relay?'Построен':f?.owner===p.code?'<p>Казна '+f.cash+' ₭ · на складе '+f.stock[1]+' титана и '+f.stock[3]+' схем</p><button id="relay40">Построить · '+(250+80*a.missing.length)+' ₭ + 5 титана + 2 схемы</button>':'Постройка доступна директору компании'))+button('Открыть флот','tab:8');
+  if(page40===3)h+=panel('REBORN · '+(b.title||'Ученик'),'<p>Уровень '+b.level+' · '+a.xp+' XP · '+a.coins+' пепла · серия '+b.streak+'</p><p>Серия от 3 дней даёт дополнительную энергию за выпуск. Карты ('+b.cards+') дают +1 ₭ за доставку при наличии хотя бы одной.</p><p>Достижения · '+b.awards+' → по 1 кварцу. Победы над боссами REBORN · '+b.wins+' → по 1 схеме.</p><p>Кошелёк города · '+p.cash+' ₭</p>')+button('Профессии и лицензии','tab:10');
+  if(page40===3)h+=panel('Развитие персонажа','<p>Каждые 3 уровня REBORN дают директору +1 место в трюме каждого флота, максимум +5. Сейчас +'+Math.min(5,Math.floor(b.level/3))+'.</p><button id="bag40">Магазин и инвентарь REBORN</button><div id="items40"></div>');
+  content.innerHTML=h+'</div>';
+  if($('bag40')){
+   let waiting=false;
+   const bag=$('items40');
+   async function load(code){
+    if(waiting)return;
+    waiting=true;
+    try{
+     const shop=await api.reborn.shop40(code);
+     a.coins=shop.coins;
+     bag.innerHTML='<h3>Пепел · '+shop.coins+'</h3>'+shop.items.map((x,i)=>'<p>'+esc(x.title)+' · в наличии '+x.quantity+'</p><p>'+esc(x.description)+'</p><button data-buy40="'+i+'">Купить за '+x.price+' пепла</button>').join('');
+     bag.querySelectorAll('[data-buy40]').forEach(btn=>btn.onclick=()=>{
+      const x=shop.items[+btn.dataset.buy40];
+      if(!btn.dataset.sure){btn.dataset.sure=1;btn.textContent='Подтвердить списание '+x.price+' пепла';return}
+      load(x.code)
+     });
+     bag.scrollIntoView({block:'start'})
+    }catch(e){status.textContent=e.message}finally{waiting=false}
+   }
+   $('bag40').onclick=()=>load()
+  }
+  content.querySelectorAll('[data-p40]').forEach(x=>x.onclick=()=>{page40=+x.dataset.p40;reborn40()});
+  content.querySelectorAll('[data-task40]').forEach(x=>x.onclick=()=>{active40=tasks40[+x.dataset.task40];started40=Date.now();result40='';reborn40();$('homework40').scrollIntoView({block:'nearest'})});
+  if($('load40'))$('load40').onclick=async()=>{
+   try{tasks40=await api.reborn.tasks40();active40=null;result40=tasks40.length?'Открыто заданий · '+tasks40.length:'Нет открытых заданий';if(tab===11)reborn40()}catch(e){status.textContent=e.message}
+  };
+  if($('homework40'))$('homework40').onsubmit=async e=>{
+   e.preventDefault();if(pending40||busy)return;
+   pending40=true;const id=active40.id;
+   try{
+    const r=await api.reborn.submit40(id,e.target.querySelector('input').value,(Date.now()-started40)/1000);
+    tasks40=tasks40.filter(x=>x.id!==id);active40=null;
+    result40=r.status==='correct'?'Верно! +'+r.reward.xp+' XP · +'+r.reward.coins+' пепла':r.status==='review'?'Отправлено на проверку':'Ошибка · −'+r.penalty_xp+' XP. Ответ: '+r.correct_answer;
+    await send();content.scrollTop=0
+   }catch(err){status.textContent=err.message}finally{pending40=false}
+  };
+  if($('relay40'))$('relay40').onclick=async e=>{
+   if(!e.target.dataset.ok){e.target.dataset.ok=1;e.target.textContent='Подтвердить списание из казны';return}
+   try{await post('relay','build',{amount:250+80*a.missing.length})}catch(err){status.textContent=err.message}
+  }
+ }
+
+
  function academy36(){
   const p=data.me,a=data.academy,n=p.credits||0;
   if(!a)return;
@@ -112,7 +174,7 @@ export function expedition(api){
    '<output id="feedback36" aria-live="polite">'+esc(feedback36)+'</output>'+
    (lesson36?'<p id="text36"></p><form id="answer36" class="row"><input placeholder="Твой ответ" maxlength="256" autocomplete="off" required><button class="hot">Проверить</button></form>':'')+
    '<div class="row">'+(a.total>a.solved?'<button id="new36" class="hot">'+(lesson36?'Другая задача':'Решать по теме')+'</button>':a.topic?(a.total?'Все доступные задачи решены':'Нет задач с проверяемым ответом'):'')+'<button id="daily36">Задания бота ↗</button></div></div>'+
-   '<p>1 уникальная задача = 1 ◆. Засчитываются верные ответы в боте, Академии и на арене. Повторы не дают очков. Домашнее задание сдавай в боте. Профессию можно менять бесплатно, лицензии действуют вместе.</p>'+
+   '<p>1 уникальная задача = 1 ◆. Засчитываются верные ответы в боте, Академии и на арене. Повторы не дают очков. Для сдачи открой REBORN → Контракты. Профессию можно менять бесплатно, лицензии действуют вместе.</p>'+
    '<div class="grid">'+section('Профессии',a.careers,n,true)+section('Лицензии и технологии',a.permits,n)+section('Корпорация · '+a.research+' ◆',a.projects,a.research)+'<div class="tile"><h3>Командные исследования</h3><p>Суммируются очки директора и сотрудников после синхронизации с городом. Улучшения действуют, пока команда выполняет условие. Корабли и грузы сохраняются.</p><button data-cmd="tab:8">К флоту →</button></div></div></div>';
   const say=text=>{feedback36=text;if($('feedback36'))$('feedback36').textContent=text};
   $('daily36').onclick=()=>{if(parent!==window)parent.document.querySelector('#study-city')?.click();else say('Открой задания в Telegram')};
@@ -150,7 +212,7 @@ export function expedition(api){
   if(!data)return;
   const p=data.me,j=F.job,firm=data.civic.company;
   $('orbTitle').textContent=titles[zone]+'   /   '+p.cash+' ₭ · '+(p.credits||0)+' ◆';
-  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python','Акции','Колонии','Флот','Практика','Академия'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
+  $('orbTabs').innerHTML=['Рейсы','Космопорт','Цепочки','Обсерватория','Сводка','Python','Акции','Колонии','Флот','Практика','Академия','REBORN'].map((a,i)=>button(a,'tab:'+i,i===tab)).join('');
   let h='';
   if(tab===0){
    if(j){
@@ -211,7 +273,7 @@ export function expedition(api){
   if(tab===8)h=fleet34.show(data);
   content.innerHTML=h;
   if(tab===9)practice35(data);
-  if(tab===10)academy36();
+  if(tab===10)academy36();if(tab===11)reborn40();
   if(tab===8)fleet34.bind(data,render,post);
   if(tab===6)exchange.bind(data,render,(...args)=>post(...args).catch(e=>status.textContent=e.message));
   if(tab===5)studio.bind(data,F,api,r=>{accept(r);if(tab===5)render()});
@@ -252,7 +314,7 @@ export function expedition(api){
   if(!api.available()||flight)return;
   release();tab=n;menu.showModal();render();send()
  }
- $('orbitOpen').onclick=()=>open(10);$('orbClose').onclick=()=>menu.close();$('orbReload').onclick=()=>send();
+ $('orbitOpen').onclick=()=>open(11);$('orbClose').onclick=()=>menu.close();$('orbReload').onclick=()=>send();
  menu.addEventListener('click',e=>{
   const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;
   if(!cmd||busy)return;
@@ -292,9 +354,21 @@ export function expedition(api){
    if(r===85){circle(x,y,21,'#456088',true);circle(x+21*Math.cos(seconds*13),y+21*Math.sin(seconds*13),4,'white')}
   }
  }
+ let badge40;
  function update(dt,az){pioneer.update();
   draw(dt);studio.frame(api.available()&&!flight?scene():null,zone,performance.now()/1000,data,F);
   const show=api.available()&&!flight;
+  if(show&&data?.me.perks?.title){
+   if(!badge40){
+    badge40=group(api.hero());
+    const gold=glow('#ffc561');
+    ring(badge40,gold,0,.065,0,.98,.014);
+    for(let i=0;i<6;i++)orb(badge40,gold,Math.cos(i*Math.PI/3)*.98,.11,Math.sin(i*Math.PI/3)*.98,.065,.09,.065)
+   }
+   if(badge40.parent!==api.hero())api.hero().add(badge40);
+   badge40.rotation.y+=dt*.45
+  }
+  if(badge40)badge40.visible=!!(show&&data?.me.perks?.title);
   $('orbitOpen').hidden=!show;
   if(flight?.free&&!busy&&data&&Date.now()>refreshAt&&Date.now()>=(data.tick+1)*300000){refreshAt=Date.now()+20000;send()}
   if(!F||!show){hud.hidden=action.hidden=true;marker.visible=crate.visible=false;return}

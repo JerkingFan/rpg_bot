@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from database.base import async_session
 from database.models import CityEconomy
 from webapp.deps import current_user_id, require_user
-from webapp import academy, civic, parcels, freight, robots, shares, frontier, armada
+from webapp import pathways, academy, civic, parcels, freight, robots, shares, frontier, armada
 
 router = APIRouter(prefix="/api/city")
 PERIOD = 300
@@ -32,7 +32,7 @@ PUBLIC = (NPC, PORT)
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight", "robot", "shares", "frontier","armada","career"] = "view"
+    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight", "robot", "shares", "frontier","armada","career","relay","pulse"] = "view"
     program: str = Field(default="", max_length=1800)
     verb: str = Field(default="", max_length=16)
     title: str = Field(default="", max_length=24)
@@ -179,6 +179,11 @@ def produce(p, tick=0):
             i = plan[p["cursor"]]
             p["cursor"] = (p["cursor"]+1) % len(plan)
             amount, recipe = RECIPES[i]
+            tech=p.get("tech",[])
+            if i<3 and i+2 in tech:
+                amount+=1
+            if i==0:
+                amount+=int(5 in tech)+int(p.get("perks",{}).get("streak",0)>=3)
             if i==0 and academy.active(p,2):
                 amount+=1
             if tick and p.get("boost",{}).get(str(i),0) >= tick:
@@ -244,7 +249,9 @@ def apply(w, uid, c):
     filled = None
     check(c.rev == p["rev"], "Состояние изменилось. Обнови терминал.")
     own = [o for o in w["orders"] if o["uid"] == uid]
-    if c.op=="career":
+    if c.op=="relay":
+        filled=pathways.project(w,p,c.amount)
+    elif c.op=="career":
         level,title,_=academy.CAREERS[c.role]
         check(p.get("credits",0)>=level,"Сначала реши задачи по назначенной теме")
         p["career"]=c.role
@@ -345,11 +352,26 @@ async def transact(user=None, command=None):
                 note(w, uid, "Открыт промышленный счёт · +500 ₭")
             migration = "code" not in w["accounts"][uid]
             civic.register(w,uid)
+            if command.op=="pulse":
+                p=w["accounts"][uid]
+                clock=p.setdefault("play40",{})
+                ts=int(time.time())
+                elapsed=min(65,max(0,ts-clock.get("at",ts)))
+                key=("study","city","games")[command.role]
+                clock[key]=clock.get(key,0)+elapsed
+                clock["at"]=ts
+                row.payload=json.dumps(w,ensure_ascii=False)
+                return {"ok":True}
             profile=await academy.sync(db,pupil,w["accounts"][uid])
+            p=w["accounts"][uid]
+            passport=await pathways.sync(db,pupil,w,p,profile)
             filled = apply(w, uid, command)
             result = snapshot(w, uid)
-            if command.op in ("manifest", "freight", "report", "robot","shares","frontier","armada","career"):
+            if command.op in ("manifest", "freight", "report", "robot","shares","frontier","armada","career","relay"):
                 profile["research"]=academy.research(w,w["companies"].get(result["me"].get("firm")))
+                firm=w["companies"].get(p.get("firm"))
+                passport.update(missing=pathways.crew(w,firm),relay=bool(firm and firm.get("relay")))
+                result["passport"]=passport
                 result["academy"]=profile
                 result["armada"] = armada.view(w,result["me"])
                 result["freight"] = freight.view(w, uid)
@@ -379,6 +401,8 @@ async def run(user=None, command=None):
             # Concurrent initial creation: retry once against the committed row.
             result = await transact(user, command)
         if result is not None:
+            if command and command.op=="pulse":
+                return result
             from webapp.city import publish_plots, players
             if user in players and "freight" in result:
                 job = result["freight"]["job"]

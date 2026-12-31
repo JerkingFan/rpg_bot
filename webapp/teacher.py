@@ -1864,3 +1864,62 @@ async def export_reviews(
         for assignment, user, task in rows
     ]
     return _csv_response("reviews.csv", header, data)
+
+
+from database.models import CityPath
+from webapp import pathways
+
+
+class PathIn(BaseModel):
+    kind: str
+    student: int = Field(default=0,ge=0)
+    group: str = Field(default="",max_length=40)
+    tech: int = Field(default=0,ge=0,lt=len(pathways.TECH))
+    threshold: int = Field(default=1,ge=1,le=100)
+    topics: list[int] = Field(default_factory=list,max_length=100)
+    title: str = Field(default="",max_length=60)
+    days: int = Field(default=7,ge=1,le=90)
+    remove: int = Field(default=0,ge=0)
+
+
+@router.get("/pathways")
+async def paths_get():
+    async with async_session() as db:
+        return await pathways.dashboard(db)
+
+
+@router.post("/pathways")
+async def paths_put(body: PathIn):
+    import json, time
+    async with async_session() as db, db.begin():
+        if body.remove:
+            row=await db.get(CityPath,body.remove)
+            if not row:
+                raise HTTPException(404,"Правило уже удалено")
+            await db.delete(row)
+        else:
+            if body.kind not in ("rule","group","event") or (body.kind=="group" and not body.student):
+                raise HTTPException(400,"Выбери ученика")
+            if body.student:
+                u=await db.get(User,body.student)
+                if not u or u.role!="student":
+                    raise HTTPException(404,"Ученик не найден")
+            if body.topics:
+                ids=set(await db.scalars(select(Topic.id).where(Topic.id.in_(body.topics))))
+                if ids!=set(body.topics):
+                    raise HTTPException(400,"Тема не найдена")
+            label=body.group.strip() if not body.student or body.kind=="group" else ""
+            if body.kind=="event":
+                if not body.topics or not body.title.strip():
+                    raise HTTPException(400,"Укажи название и темы события")
+            else:
+                q=select(CityPath).where(CityPath.kind==body.kind,CityPath.student==body.student)
+                if body.kind=="rule":
+                    q=q.where(CityPath.label==label,CityPath.tech==body.tech)
+                for old in await db.scalars(q):
+                    await db.delete(old)
+            db.add(CityPath(kind=body.kind,student=body.student,label=label,tech=body.tech,
+                threshold=body.threshold,topics=json.dumps(body.topics),title=body.title.strip(),
+                until=int(time.time())//300+body.days*288))
+        await db.flush()
+        return await pathways.dashboard(db)

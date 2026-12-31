@@ -70,6 +70,7 @@ def act(w,uid,c,note):
             gain=list(YIELDS[i-8])
             if p.get("credits",0)>=3:
                 gain[1]+=1
+            if 6 in p.get("tech",[]): gain[2]+=1
             need(all(a+n<=500 for a,n in zip(p["goods"],gain)),"На складе мало места")
             p["goods"][0]-=1
             for k,n in enumerate(gain):
@@ -85,14 +86,19 @@ def act(w,uid,c,note):
                 need(p.get("mined",0)>0,"Сначала добудь ресурсы")
             else:
                 need(any(own(s,p,k) for k in range(8,11)),"Сначала построй орбитальную станцию")
-            spend(p,STATION if asteroid else BASE)
+            cost=list(STATION if asteroid else BASE)
+            if 1 in p.get("tech",[]): cost[1]-=1
+            if not asteroid and 11 in p.get("tech",[]): cost[0]-=2
+            spend(p,cost)
             s["sites"].append(dict(body=i,owner=p["code"],level=1,product=[1,2,0,3,4][i-8],
                                    stored=0,next=w["tick"]+(3 if asteroid else 12),
                                    people=0 if asteroid else 6,fuel=0 if asteroid else 12))
             msg="Станция введена в строй" if asteroid else "Колония основана · 6 поселенцев"
         elif c.verb=="upgrade":
             need(b and b["level"]<4,"Доступно четыре уровня")
-            spend(p,[v*b["level"] for v in UPGRADE])
+            cost=[v*b["level"] for v in UPGRADE]
+            if 12 in p.get("tech",[]): cost[3]=max(0,cost[3]-1)
+            spend(p,cost)
             b["level"]+=1
             msg=f'Новый уровень · {b["level"]}'
         else:

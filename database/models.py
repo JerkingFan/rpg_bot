@@ -495,3 +495,18 @@ class CityCredit(Base):
     task_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     topic_id: Mapped[int] = mapped_column(Integer)
     earned_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class CityPath(Base):
+    __tablename__ = "city_paths"
+    __table_args__ = {"sqlite_autoincrement": True}
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    student: Mapped[int] = mapped_column(BigInteger,index=True)
+    label: Mapped[str] = mapped_column(String(40))
+    tech: Mapped[int] = mapped_column(Integer)
+    threshold: Mapped[int] = mapped_column(Integer)
+    topics: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(String(60))
+    started: Mapped[datetime] = mapped_column(DateTime,default=datetime.utcnow)
+    until: Mapped[int] = mapped_column(Integer)

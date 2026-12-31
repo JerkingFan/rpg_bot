@@ -78,6 +78,8 @@ def act(w,uid,c):
     elif v=="build":
         require(c.role<=len(n["groups"]) and len(n["queue"])<5,"Выбери действующий или следующий флот. Очередь до 5")
         cost,need,_,_,_,duration=HULLS[c.theme]
+        need=need.copy()
+        if 9 in p.get("tech",[]): need[1]-=1
         require(f["cash"]>=cost and all(a>=b for a,b in zip(f["stock"],need)),"Проверь казну и материалы на Земле")
         if c.role==len(n["groups"]):
             n["groups"].append(dict(ships=[0]*3,at=0,to=0,eta=0,start=0,damage=0,cargo=[0]*5,guard=False))
@@ -130,6 +132,8 @@ def act(w,uid,c):
         require(c.role<len(n["groups"]),"Выбери флот")
         g=n["groups"][c.role]
         cap,_,hp=stats(g)
+        if f.get("relay"): cap+=8
+        cap+=min(5,p.get("perks",{}).get("level",0)//3)
         if tech>=9:
             cap+=12
         require(hp and not g["eta"] and not any(x["fleet"]==c.role for x in n["queue"]),"Дождись завершения рейса или строительства")
@@ -151,7 +155,7 @@ def act(w,uid,c):
             n["groups"].pop()
             msg="Флот списан"
         elif v=="repair":
-            fee=2*g["damage"]
+            fee=(1 if 10 in p.get("tech",[]) else 2)*g["damage"]
             require(fee and f["cash"]>=fee,"Ремонт не требуется или не хватает денег")
             f["cash"]-=fee
             g["damage"]=0

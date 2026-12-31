@@ -706,7 +706,7 @@
     cityFrame = document.createElement("iframe");
     cityFrame.title = "Неоново";
     cityFrame.allow = "fullscreen; autoplay";
-    cityFrame.src = "/city.html?v=36";
+    cityFrame.src = "/city.html?v=40";
     host.append(cityFrame);
     document.getElementById("app").inert = true;
     document.body.append(host);
@@ -716,7 +716,68 @@
     tg?.BackButton?.onClick(exitCity);
     tg?.BackButton?.show();
   }
+  async function paths40(){
+    const el=document.createElement('dialog');
+    el.style.cssText='background:#111c32;color:#eff8ff;border:1px solid #477486;border-radius:20px;max-width:min(760px,96vw);width:100%;max-height:92dvh;overflow:auto;padding:16px;margin:auto';
+    document.body.append(el);el.onclose=()=>el.remove();el.showModal();
+    const get=x=>el.querySelector('#'+x);
+    const endpoint='/api/teacher/pathways';
+    let d,selected=0,mode='rule',scope='group',group='',branch=0;
+    el.textContent='Загружаем маршруты…';
+    function paint(){
+      const student=d.students.find(x=>x.id===selected)||d.students[0];
+      selected=student?.id||0;
+      const groups=[...new Set(d.students.map(x=>x.group).filter(Boolean))];
+      const topic=id=>esc(d.topics[id]||'Тема удалена');
+      const options=(list,id)=>list.map(([k,t])=>'<option value="'+esc(String(k))+'" '+(String(k)===String(id)?'selected':'')+'>'+esc(t)+'</option>').join('');
+      const m=student?.metrics||{},play=student?.play||{};
+      const current=d.rules.find(r=>r.kind==='rule'&&r.tech===branch&&r.student===(scope==='student'?selected:0)&&r.group===(scope==='group'?group:''));
+      const info=student?'<h3>'+esc(student.name)+' · '+esc(student.group||'Без группы')+'</h3><p>'+esc(student.topic||'Тема не назначена')+' · верно '+(m.correct||0)+' · время ответов '+Math.round((m.seconds||0)/60)+' мин</p><p>Ошибки по темам · '+(Object.entries(m.errors||{}).map(([k,v])=>topic(k)+' × '+v).join(', ')||'нет')+'</p><p>В городе ≈ '+Math.round((play.city||0)/60)+' мин · задачи ≈ '+Math.round((play.study||0)/60)+' · развлечения ≈ '+Math.round((play.games||0)/60)+' мин</p><p>'+esc(student.company||'Без компании')+' · баланс '+student.cash+' ₭ · выплаты за доставку '+student.income+' ₭</p>'+student.paths.map((r,i)=>'<p>'+(student.learned.includes(i)?'✓ ':r.score>=r.need?'Готово · ':'')+esc(r.name)+' · '+r.score+' / '+r.need+'%<br><small>'+r.ids.map(topic).join(' или ')+'</small></p>').join(''):'Нет учеников';
+      el.innerHTML=`<style>dialog .p40 :is(select,input:not([type=checkbox]),button){width:100%;background:#213453;padding:10px;border:1px solid #52668a;border-radius:10px;color:white;font:inherit;margin:5px 0}dialog .p40 label{display:block;margin:7px 0}dialog .p40 input[type=checkbox]{width:auto;margin-right:8px;appearance:auto}dialog .p40 p{margin:8px 0;color:#ccdef4}dialog .p40 small{color:#81dfdb}dialog .p40 #save40{background:#96f3da;color:#162037;font-weight:800}</style>
+      <div class="p40"><button id="leave40">Закрыть ×</button><h2>НЕОНОВО · маршруты</h2>
+      <select id="mode40">${options([['rule','Темы и технологии'],['group','Учебные группы'],['event','Событие'],['report','Прогресс ученика']],mode)}</select>
+      ${mode==='rule'||mode==='event'?'<select id="scope40">'+options([['group','Для группы'],['student','Для ученика'],['all','Для всех']],scope)+'</select>':''}
+      ${scope==='student'||mode==='group'||mode==='report'?'<select id="student40">'+options(d.students.map(x=>[x.id,x.name+' · '+(x.group||x.id)]),selected)+'</select>':''}
+      ${mode==='group'?'<label>Группа, например 6А<input id="label40" maxlength="40" value="'+esc(student?.group||'')+'"></label><p>Оставь пустым, чтобы вывести ученика из группы.</p>':mode==='report'?info:
+      (scope==='group'?'<select id="group40">'+options([['','Выберите группу'],...groups.map(g=>[g,g])],group)+'</select>':'')+
+      (mode==='event'?'<input id="title40" placeholder="Название события" maxlength="60"><label>Срок в днях<input id="days40" type="number" value="7"></label><p>За новые верные домашние задания по выбранным темам участник получит 50 ₭ один раз.</p>':
+      '<select id="branch40">'+options(d.tech.map(([name],i)=>[i,name]),branch)+'</select><p>'+esc(d.tech[branch][2])+'</p><p>Достаточно одной отмеченной темы. Без отметок — текущая тема ученика. Приоритет у личного правила, затем у группы, затем у общего. Уже полученные открытия сохраняются.</p>')+
+      '<label>'+(mode==='event'?'Количество разных задач':'Порог мастерства, %')+'<input type="number" min="1" max="100" id="need40" value="'+(mode==='event'?3:current?.threshold||d.tech[branch][1])+'"></label><div style="max-height:26vh;overflow:auto">'+Object.entries(d.topics).map(([k,t])=>'<label><input type="checkbox" value="'+k+'" '+(mode==='rule'&&current?.topics.includes(+k)?'checked':'')+'>'+esc(t)+'</label>').join('')+'</div>'}
+      ${mode==='report'?'':'<button id="save40">Сохранить</button>'}<p id="msg40" role="status"></p>
+      <details><summary>Настройки и события · ${d.rules.length}</summary>${d.rules.map(r=>'<p>'+esc(r.student?d.students.find(u=>u.id===r.student)?.name||String(r.student):r.group||'Все')+' · '+esc(r.title||d.tech[r.tech][0])+' · '+r.threshold+(r.kind==='rule'?'%':' задач до '+new Date(r.until*300000).toLocaleDateString('ru'))+' · '+(r.topics.map(topic).join(' / ')||'текущая тема')+'</p><button data-rm="'+r.id+'">Удалить</button>').join('')}</details></div>`;
+      get('leave40').onclick=()=>el.close();
+      for(const [id,set] of Object.entries({mode40:x=>mode=x,student40:x=>selected=+x,group40:x=>group=x,branch40:x=>branch=+x,scope40:x=>scope=x})){
+        if(get(id))get(id).onchange=e=>{set(e.target.value);paint()}
+      }
+      async function save(v){
+        try{
+          el.inert=true;
+          d=await api(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)});
+          paint();get('msg40').textContent='Сохранено. Изменения применятся при обновлении города.'
+        }catch(e){get('msg40').textContent=e.message}finally{el.inert=false}
+      }
+      el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(b.dataset.sure)save({kind:'remove',remove:+b.dataset.rm});else{b.dataset.sure=1;b.textContent='Подтвердить удаление'}});
+      if(get('save40'))get('save40').onclick=()=>{
+        if(mode!=='group'&&scope==='group'&&!group){get('msg40').textContent='Сначала создай или выбери группу';return}
+        if((mode==='group'||scope==='student')&&!selected)return;
+        save({kind:mode,student:mode==='group'||scope==='student'?selected:0,group:mode==='group'?get('label40').value:scope==='group'?group:'',tech:branch,threshold:get('need40')?+get('need40').value:1,title:get('title40')?.value||'',days:get('days40')?+get('days40').value:7,topics:Array.from(el.querySelectorAll('input:checked'),x=>+x.value)})
+      }
+    }
+    try{d=await api(endpoint);paint()}catch(e){el.textContent=e.message;const close=document.createElement('button');close.textContent='Закрыть';close.onclick=()=>el.close();el.append(close)}
+  }
+
   window.rebornCity = {
+    shop40:code=>code?api('/api/shop/buy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})}):api('/api/shop'),
+    tasks40:async()=> (await api('/api/tasks')).tasks.filter(t=>t.status==='pending'),
+    async submit40(id,answer,seconds){
+      const r=await api('/api/tasks/'+id+'/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({answer,seconds:Math.min(7200,Math.floor(seconds))})});
+      try{
+        const me=await api('/api/me');state.me=me;
+        const el=document.querySelector('.city-nav span');
+        if(el)el.textContent='Ур. '+me.user.level+' · '+me.user.xp+' XP · '+me.today.completed+'/'+me.today.total;
+      }catch{}
+      return r
+    },
     lesson(data) {
       return api("/api/city/lesson",{method:"POST",headers:{"X-Player":citySession,
         "Content-Type":"application/json"},body:JSON.stringify(data),signal:AbortSignal.timeout(12000)});
@@ -1186,7 +1247,7 @@
       ["topics", "📚 Темы"],
       ["analytics", "📈 Аналитика"],
     ];
-    return `<div class="segmented">${items.map(([code, label]) => `
+    return `<button class="btn btn-block" data-action="paths40">Неоново · учебные маршруты</button><div class="segmented">${items.map(([code, label]) => `
       <button class="${state.teacher.section === code ? "active" : ""}" data-action="teacher-section" data-section="${code}">${label}</button>
     `).join("")}</div>`;
   }
@@ -3433,6 +3494,7 @@
     if (action === "claim-season-tier") return claimSeasonTier(target.dataset.tierId);
 
     // ── Учительская панель ──
+    if(action==="paths40")return paths40();
     if (action === "teacher-section") return loadTeacherSection(target.dataset.section);
     if (action === "teacher-refresh") return loadTeacherSection(state.teacher.section);
     if (action === "teacher-assign-all") return assignAll(target);

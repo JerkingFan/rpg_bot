@@ -134,16 +134,16 @@ export function frontier(api,post){
   const title='<span class="tag">'+(rock?'АСТЕРОИД':'ПЛАНЕТА')+'　/　'+sites.length+' баз</span><br><b>'+newNames[i-8]+'</b>';
   let h=title;
   if(rock){
-   h+='<p>Запас жилы '+f.ore[i-8]+'/40 · добыча '+cost(f.yields[i-8])+'</p>';
+   h+='<p>Запас жилы '+f.ore[i-8]+'/40 · добыча '+cost(f.yields[i-8].map((v,j)=>v+Number(j===1&&data.me.credits>=3)+Number(j===2&&data.me.tech.includes(6))))+'</p>';
    if(local)h+=btn('mine:'+i,'Добыть · −1 энергия',true)+' <span id="cool33"></span>'
   }else h+='<p>Население '+sites.reduce((n,x)=>n+x.people,0)+' · '+(developed(i)?'док открыт':'нужна первая база')+'</p>';
   if(b){
    h+='<p>Уровень '+b.level+'/4 · '+data.items[b.product]+' '+b.stored+'/'+b.level*24+' · выпуск ×'+b.level+' раз в '+(rock?'15 минут':'час')+'</p>';
    if(!rock)h+='<p>Поселенцев '+b.people+' · энергия '+b.fuel+'/96 · расход '+b.level+'/ч</p>'+btn('fuel:'+i,'Внести 5 энергии')+' ';
    if(b.stored)h+=btn('collect:'+i,'На склад ×'+b.stored,true);
-   if(local&&b.level<4)h+='<p>'+cost(f.upgrade.map(v=>v*b.level))+'</p>'+btn('upgrade:'+i,'Улучшить до '+(b.level+1))
+   if(local&&b.level<4)h+='<p>'+cost(f.upgrade.map((v,j)=>Math.max(0,v*b.level-Number(j===3&&data.me.tech.includes(12)))))+'</p>'+btn('upgrade:'+i,'Улучшить до '+(b.level+1))
   }else if(local){
-   h+='<p>'+cost(rock?f.station:f.base)+'</p>';
+   h+='<p>'+cost((rock?f.station:f.base).map((v,j)=>v-Number(j===1&&data.me.tech.includes(1))-2*Number(!rock&&j===0&&data.me.tech.includes(11))))+'</p>';
    if(!data.me.atlas?.includes(i))h+='<p>Сначала нажми «Сканировать» в кабине.</p>';
    else h+=btn('build:'+i,rock?'Построить станцию':'Основать колонию',true)
   }

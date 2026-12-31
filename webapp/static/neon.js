@@ -1,4 +1,4 @@
-import {chanceRoom} from './chance.js?v=36';
+import {chanceRoom} from './chance.js?v=40';
 import {buildCity} from './districts.js?v=30';
 
 // q — условие. answer — правильное число или массив допустимых ответов.
@@ -284,7 +284,11 @@ if(q.retry){q.retry();return}
 if(q.token){
  const current=q;current.busy=true;
  if(coop){emit({type:'answer',v,token:q.token,round:currentQuiz});$('#hint').textContent='Проверяем…';setTimeout(()=>{if(q===current){q.busy=false;$('#hint').textContent='Нет подтверждения. Повтори отправку'}},4000);return}
- try{ok=(await reborn.lesson({token:q.token,value:v})).ok}
+ if(q.assignment){
+  try{const r=await reborn.submit40(q.assignment,v,(Date.now()-q.started)/1000);ok=r.status==='correct'}
+  catch(err){current.busy=false;$('#hint').textContent=err.message;return}
+  if(current!==q||!playing)return
+ }else try{ok=(await reborn.lesson({token:q.token,value:v})).ok}
  catch{current.busy=false;$('#hint').textContent='Нет связи. Отправь ответ ещё раз';return}
  if(current!==q||!playing)return
 }else
@@ -329,6 +333,21 @@ function quiz(){
   title.replaceChildren(label,document.createTextNode(card.text||fallback.q));
   hint.textContent=card.token?'По теме из бота · тренировочный ответ не закрывает домашнее задание':typeof item.answer==='number'?'Тренировка · можно вводить √, sqrt(), π или pi. Округление до сотых.':'Тренировка · впиши ответ словами.';
   button.disabled=field.disabled=false;field.focus()
+  if(!coop&&card.token){
+   const hw=document.createElement('button');hw.type='button';hw.textContent='Выбрать домашнее задание';
+   hw.onclick=async()=>{
+    hw.disabled=true;
+    try{
+     const task=(await reborn.tasks40()).find(x=>x.answer_available);
+     if(item!==q||item.busy)return;
+     if(!task){hint.textContent='Нет открытых заданий с автопроверкой';return}
+     item.assignment=task.id;item.started=Date.now();
+     title.textContent=task.text;field.value='';
+     hint.textContent='Сдача в REBORN · одна попытка. За ошибку возможен штраф XP.';
+     button.textContent='Сдать в боте';field.focus()
+    }catch(err){hint.textContent=err.message}
+   };title.append(document.createElement('br'),hw)
+  }
  }
  load()
 }
@@ -2105,7 +2124,7 @@ else if(o.kind===0||o.kind===8){
   const scroll=sub('.exBody')?.scrollTop||0;
   panel.dataset.view=tab;
   if(tab===11&&msg==='Данные обновлены')msg='';
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>3.6</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>4.0</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+button('tab:11','Обзор',tab===11?'primary':'')+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
    '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment,overview][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
@@ -2212,9 +2231,9 @@ else if(o.kind===0||o.kind===8){
 
 const skyline=panorama({city,group,box,orb,inst,glow});
 const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
-import {expedition} from './orbit.js?v=36';
+import {expedition} from './orbit.js?v=40';
 const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
- hero:()=>hero,net:v=>reborn.economy(v),lesson:v=>reborn.lesson(v),
+ hero:()=>hero,net:v=>reborn.economy(v),lesson:v=>reborn.lesson(v),reborn,
  available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),
  enter:world=>{enterScene(world);bloom.strength=.32},
  arrive:(world,x,z)=>{
@@ -2251,3 +2270,5 @@ else if(clock-wonAt>(hp<=0?1.45:.35))$('#end').hidden=false;
 for(let i=bits.length-1;i>=0;i--){let a=bits[i];a.o.position.addScaledVector(a.v,dt);a.v.y-=dt*9;if((a.ttl-=dt)<=0){a.o.removeFromParent();bits.splice(i,1)}}
 composer.render();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
+
+setInterval(()=>{if(!document.hidden&&login.hidden)reborn.economy({op:'pulse',role:q||document.getElementById('homework40')||document.getElementById('answer36')?0:mode==='city'?1:2}).catch(()=>{})},60000);
