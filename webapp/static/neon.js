@@ -1,4 +1,4 @@
-import {chanceRoom} from './chance.js?v=51';
+import {chanceRoom} from './chance.js?v=52';
 import {buildCity} from './districts.js?v=30';
 
 // q — условие. answer — правильное число или массив допустимых ответов.
@@ -253,7 +253,7 @@ panel();preview();$('#back').onclick=()=>{wonAt=null;$('#end').hidden=true;main.
 function lock(){if(matchMedia('(pointer: coarse)').matches)return;try{canvas.requestPointerLock()?.catch(()=>{})}catch{}}
 const clip=$('#clip');function playClip(){if(document.body.classList.contains("hub"))return;clip.muted=true;if(clip.paused)clip.play().catch(()=>{})}
 clip.addEventListener('error',()=>{if(!clip.dataset.retry){clip.dataset.retry=1;clip.src='https://media.tenor.com/jQxVGXLQvyQAAAPo/subway-surfers.mp4';playClip()}});document.addEventListener('pointerdown',playClip);document.addEventListener('visibilitychange',()=>{if(!document.hidden)playClip()});
-function start(){if(joinPending)return;finished=false;wear(record.equip);playClip();
+function start(){if(joinPending)return;finished=false;practice.reset();wear(record.equip);playClip();
 main.classList.remove('menu');cam.clearViewOffset();$('#spin').hidden=true;hero.visible=true;arena.traverse(o=>{if(o.userData.ad)o.visible=true});save();ac??=new AudioContext;ac.resume();lock();prefs.nick=$('#nick').value.trim()||'Игрок';try{localStorage.setItem(profileKey+'67look',JSON.stringify(prefs))}catch{}
 for(let a of [...items,...bits])a.o.removeFromParent();items.length=bits.length=0;
 $('section').hidden=$('#tag').hidden=$('#end').hidden=$('article').hidden=true;$('#hud').hidden=false;stage.visible=false;boss.visible=playing=true;$('#name').textContent=prefs.nick;
@@ -370,7 +370,7 @@ function fire(){
 shot=t+.122;let from=muzzle.getWorldPosition(new V);flash.position.copy(from);flash.intensity=16;shake=.036;tone(175,36,.105,.055,'sawtooth');
 ray.setFromCamera({x:0,y:0},cam);if(effects[3]>t)ray.ray.direction.copy(bp).add(new V(0,3,0)).sub(cam.position).normalize();
 let hit=ray.intersectObject(boss,true)[0],p=hit?.point||ray.ray.at(65,new V),o=box(scene,aura,...from.clone().lerp(p,.5).toArray(),.028,.028,from.distanceTo(p));o.lookAt(p);bits.push({o,v:new V,ttl:.052});
-if(hit){let dmg=(hit.object.userData.critical?39:hit.object.material===eyes?104:26)*(effects[0]>t?2:1);if(coop)emit({type:'shot',d:dmg/(effects[0]>t?2:1),at:p.toArray()});else hp-=dmg;score+=dmg;burst(p,5);float(p,dmg);tone(720,240,.065,.037);$('#aim').textContent='×';$('#aim').style.color='#ffdf48'}}
+if(hit){practice.hit();let dmg=(hit.object.userData.critical?39:hit.object.material===eyes?104:26)*(effects[0]>t?2:1);if(coop)emit({type:'shot',d:dmg/(effects[0]>t?2:1),at:p.toArray()});else hp-=dmg;score+=dmg;burst(p,5);float(p,dmg);tone(720,240,.065,.037);$('#aim').textContent='×';$('#aim').style.color='#ffdf48'}}
 function hurt(n){if(t<immune||effects[2]>t)return;life-=n;immune=t+.78;shake=.25;tone(120,25,.32,.16,'triangle')}
 function track(o,type,ttl,v,r){items.push({o,type,ttl,v,r})}
 const red=new T.MeshBasicMaterial({color:0xff1851,transparent:true,opacity:.32,side:T.DoubleSide,depthWrite:false}),disc=new T.CircleGeometry(1,48);
@@ -421,8 +421,8 @@ $('#hud').style.boxShadow=immune-t>.46?'inset 0 0 90px #ff144d99':'none';
 $('#hp').style.width=Math.max(0,hp)*100/maxHP+'%';$('#life').style.width=Math.max(0,life)+'%';$('#health').textContent=Math.max(0,life)+' HP';$('#phase').textContent='ФАЗА '+phase+' / 3　'+Math.max(0,hp)+' HP';$('#score').innerText='ОЧКИ　'+score+'\nУРОВЕНЬ　'+Math.floor(score/670+phase);
 $('#fx').innerText=effects.map((e,i)=>e>t?labels[i]+' · '+Math.ceil(e-t)+' с':'').filter(Boolean).join('\n');if(t>notice)$('#pop').textContent='';
 if((!coop||finished)&&(life<=0||hp<=0)){playing=false;document.exitPointerLock?.();$('#hud').hidden=true;canvas.style.transform='';wonAt=clock;
-let earned=(hp<=0?200:0)+good*25;if(hp<=0)record.wins++;cashIn(earned);if(hp<=0){boss.visible=false;let p=bp.clone().setY(3);burst(p,150);for(let i=0;i<9;i++)tone(90+R()*220,21,1,.07,'sawtooth',ac.currentTime+i*.03)}else tone(240,35,1,.16,'triangle');
-$('h2').textContent=hp<=0?'ПОБЕДА':'ПОРАЖЕНИЕ';$('#total').textContent='ОЧКИ　'+score+'　 /　 ВЕРНЫХ ОТВЕТОВ　'+good+'　 /　 +'+earned+' ◆'}}
+const guidedWin=hp<=0&&practice.current()==='battle';if(guidedWin)practice.success('battle');let earned=(hp<=0?200:0)+good*25;if(hp<=0)record.wins++;cashIn(earned);if(hp<=0){boss.visible=false;let p=bp.clone().setY(3);burst(p,150);for(let i=0;i<9;i++)tone(90+R()*220,21,1,.07,'sawtooth',ac.currentTime+i*.03)}else tone(240,35,1,.16,'triangle');
+$('h2').textContent=hp<=0?(guidedWin?'✓ УРОК ПРОЙДЕН':'ПОБЕДА'):'ПОРАЖЕНИЕ';$('#total').textContent='ОЧКИ　'+score+'　 /　 ВЕРНЫХ ОТВЕТОВ　'+good+'　 /　 +'+earned+' ◆'}}
 // Неоново — отдельные сцены города, мастерской и примерочной.
 const city=new T.Scene,roomScene=new T.Scene,ui=$('#cityUI'),rooms=$('#rooms'),chart=$('#chart'),pass=composer.passes[0],solids=[],traffic=[],gems=[],people=[],gates=[],posts=[],rotors=[];
 let mode='city',az=0,tilt=.068,vy=0,step=0,focus=-1,near=-1,toastUntil=0,cityTime=0,holdMouse=null,record={money:380,owned:[],won:[],gems:[],wins:0,equip:-1,drafts:[]};
@@ -953,8 +953,8 @@ if(node.n===0||node.n>30)throw Error('Строка '+line+' — число от 
 let out=[];function emit(list){if(!list.length)throw Error('Добавь команды в пустой блок');for(let n of list){for(let j=0;j<(n.n||1);j++){if(out.length>300)throw Error('Максимум 300 действий');if(n.op==='repeat')emit(n.list);else if(n.op==='if'){let p={...n};out.push(p);emit(n.list);p.skip=out.length-out.indexOf(p)-1}else out.push(n)}}}emit(code);return out}
 function tickBot(){
 let b=botState,n=program.shift(),item=batteries.find(o=>o.visible&&o.userData.x===b.x&&o.userData.y===b.y);
-if(!n){stepping=running=false;if(cells[b.y][b.x]!=='F')return status('Программа окончена. Нужно дойти до зелёного финиша.');if(b.collected!==batteries.length)return status('Финиш достигнут. Осталось собрать '+(batteries.length-b.collected)+' шт.');
-let first=!record.won.includes(taskId),prize=missions[taskId][4];if(first){record.won.push(taskId);cashIn(prize);chirp(990)}status('Готово! '+(first?'Награда +'+prize+' ◆':'Задание уже выполнено.')+' Баланс '+record.money+' ◆');$('#nextTask').disabled=taskId===4;$('#labCash').textContent='ЗАВОД　 /　 ◆ '+record.money;return}
+if(!n){stepping=running=false;if(cells[b.y][b.x]!=='F')return status(taskId===0&&practice.current()==='robot'?'Осталось клеток вправо: '+(4-b.x)+'. Увеличь число шагов и запусти снова.':'Программа окончена. Нужно дойти до зелёного финиша.');if(b.collected!==batteries.length)return status('Финиш достигнут. Осталось собрать '+(batteries.length-b.collected)+' шт.');
+practice.solved();let first=!record.won.includes(taskId),prize=missions[taskId][4];if(first){record.won.push(taskId);cashIn(prize);chirp(990)}status('Готово! '+(first?'Награда +'+prize+' ◆':'Задание уже выполнено.')+' Баланс '+record.money+' ◆');$('#nextTask').disabled=taskId===4;$('#labCash').textContent='ЗАВОД　 /　 ◆ '+record.money;return}
 if(n.op==='if'){if(!item)program.splice(0,n.skip)}
 if(n.op==='take'){if(!item){stepping=running=false;return status('Строка '+n.line+' — здесь нет батареи.')}item.visible=false;b.collected++;chirp()}
 if(n.op==='left'||n.op==='right'){b.turn+=n.op==='left'?1:-1;b.d=(b.turn%4+4)%4}
@@ -965,7 +965,7 @@ rooms.addEventListener('click',e=>{if(e.target.closest('#pythonLab')){exitRoom()
 function showLab(){let [title,grid,info,starter,money]=missions[taskId];
 rooms.innerHTML='<button id="pythonLab">Python · дрон ↗</button> <button class="terminalLink">Производство ↗</button> <small id="labCash">ЗАВОД　 /　 ◆ '+record.money+'</small><h3>'+title+'</h3><div class="line"><select id="mission">'+missions.map((m,i)=>'<option value="'+i+'">'+(record.won.includes(i)?'✓ ':'')+(i+1)+' · '+m[0]+'</option>').join('')+'</select><button id="nextTask">Дальше →</button></div><p>'+info+'　'+(record.won.includes(taskId)?'✓ Решено':'+'+money+' ◆')+'</p><textarea id="code" spellcheck="false" aria-label="Программа робота" maxlength="4000"></textarea><div class="line"><button id="execute" class="action">▶ Пуск</button><button id="single">Шаг</button><button id="restart">Сброс</button><button id="fast">×'+speed+'</button></div><div id="robotLog" class="note"></div><details><summary>Команды робота · справка</summary><p>step(3) — три шага вперёд. left() и right() — повороты на 90°. take() — взять батарею. После repeat 4: и if battery: команды блока пишутся с новой строки с отступом в два пробела. Вложенные блоки поддерживаются. Кнопка «Шаг» выполняет одно действие. Ctrl + Enter запускает программу заново.</p><button id="original">Вернуть исходный код</button></details><div class="line"><button id="exitRoom">← В город</button></div>';
 $('#mission').value=taskId;$('#mission').onchange=e=>{taskId=+e.target.value;showLab()};$('#nextTask').disabled=taskId===4;$('#nextTask').onclick=()=>{taskId++;showLab()};let editor=$('#code');editor.value=record.drafts[taskId]??starter;editor.oninput=()=>{record.drafts[taskId]=editor.value;keep();if(running||stepping)resetBot()};editor.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();editor.setRangeText('  ',editor.selectionStart,editor.selectionEnd,'end');editor.oninput()}if(e.ctrlKey&&e.key==='Enter')$('#execute').click()};
-$('#original').onclick=()=>{editor.value=starter;editor.oninput();resetBot()};$('#execute').onclick=()=>{resetBot();try{program=compile(editor.value);running=true}catch(e){status(e.message)}};$('#single').onclick=()=>{try{if(!stepping&&!running){resetBot();program=compile(editor.value)}running=false;stepping=true;tickBot();if(stepping&&!program.length)tickBot()}catch(e){status(e.message)}};$('#restart').onclick=resetBot;$('#fast').onclick=e=>{speed=speed===1?2:1;e.target.textContent='×'+speed};$('#exitRoom').onclick=exitRoom;setupBoard()}
+$('#original').onclick=()=>{editor.value=starter;editor.oninput();resetBot()};$('#execute').onclick=()=>{resetBot();try{program=compile(editor.value);running=true}catch(e){status(e.message)}};$('#single').onclick=()=>{try{if(!stepping&&!running){resetBot();program=compile(editor.value)}running=false;stepping=true;tickBot();if(stepping&&!program.length)tickBot()}catch(e){status(e.message)}};$('#restart').onclick=resetBot;$('#fast').onclick=e=>{speed=speed===1?2:1;e.target.textContent='×'+speed};$('#exitRoom').onclick=exitRoom;setupBoard();practice.lab()}
 function roomFrame(dt){
 let portraitMode=innerWidth/innerHeight<.8;cam.setViewOffset(innerWidth,innerHeight,portraitMode?0:innerWidth*.2,portraitMode?innerHeight*.25:0,innerWidth,innerHeight);let zoom=portraitMode?Math.max(1.94,1.18/cam.aspect):Math.max(1,1.04/(cam.aspect*.56));
 if(mode==='shop'){hero.rotation.y=roomSpin+.16*S(clock);cam.position.set(0,1.82,4.29*zoom);cam.lookAt(0,1.6,0)}
@@ -990,7 +990,7 @@ if(riding){
 rideT+=dt;keys={};let a=rideT*.31-pi/2;cam.position.set(50+10*C(a),13.3+10*S(a),66.1);cam.lookAt(0,5,-5);$('#call').hidden=false;$('#call').textContent='E　 Выйти из кабины';near=5;if(rideT>=2*pi/.31)cityEvent(5);return}
 for(let i=3;i<6;i++){let [,x,z]=places[i];if(Math.hypot(pos.x-x,pos.z-z)<3.54&&(i!==4||race<0)){near=i;$('#call').hidden=!chart.hidden;$('#call').textContent=['E　 Вид на залив','E　 Забег • 80 ◆','E　 Колесо обозрения'][i-3]}}
 if(race>=0){elapsed+=dt;let [x,z]=course[race];hoop.position.set(x,0,z);hoop.rotation.y=Math.atan2(pos.x-x,pos.z-z);$('#zoneLabel').textContent='КОЛЬЦО '+(race+1)+' / 8　 •　 '+elapsed.toFixed(1)+' С';
-if(Math.hypot(pos.x-x,pos.z-z)<2.57){chirp(490+race*75);if(++race===course.length){race=-1;record.best=Math.min(record.best||Infinity,elapsed);cashIn(80);notify('Финиш за '+elapsed.toFixed(1)+' с　 +80 ◆');trail()}}}}
+if(Math.hypot(pos.x-x,pos.z-z)<2.57){chirp(490+race*75);if(++race===course.length){race=-1;record.best=Math.min(record.best||Infinity,elapsed);cashIn(80);practice.success('race');notify('Финиш за '+elapsed.toFixed(1)+' с　 +80 ◆');trail()}}}}
 const padFight=document.createElement('div');
 padFight.id='touchFight';padFight.innerHTML='<button class="stick" aria-label="Движение"><i></i></button><button id="shootNow" aria-label="Стрелять и целиться"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="white" stroke-width="2.5"><circle cx="18" cy="18" r="11"/><path d="M18 1v10m0 14v10M1 18h10m14 0h10"/><circle cx="18" cy="18" r="2"/></svg></button>';main.append(padFight);
 let css=document.createElement('style');css.textContent=`#touchFight{display:none} @media(pointer:coarse),(max-width:680px){
@@ -1094,7 +1094,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouch(
 
 const arenaKey=onkeydown,arenaMove=onmousemove,arenaDown=canvas.onpointerdown;
 onkeydown=e=>{
-if(document.getElementById('manual51')?.open||document.getElementById('study50')?.open)return;
+if(document.getElementById('practice52')?.open||document.getElementById('manual51')?.open||document.getElementById('study50')?.open)return;
 if(mode==='club'){if(e.code==='Escape')exitRoom();else if(e.code==='KeyE'&&seat>=0&&!e.repeat)openSeat50(seat);else keys[e.code]=1;return}
 if(mode==='arena'){if(coop&&squadBattle?.pause&&e.code!=='Escape')return;if(e.code==='Escape'&&(!q||coop))backTown();else arenaKey(e);return}
 if(e.code==='Escape'){if(inside){emit({type:'outside'});return}if(riding)return cityEvent(5);if(mode!=='city')exitRoom();else if(!chart.hidden)closeChart();else release();return}
@@ -1918,9 +1918,14 @@ wear(record.equip);home();
   busy=true;
   panel.setAttribute('aria-busy','true');
   try{
+   const previous=data.me.theme;
    data=await reborn.economy({op:'civic',rev:data.me.rev,...payload});
+   let learned=payload.verb==='found'&&data.civic.company&&practice.success('firm')
+   if(payload.verb==='save')learned=practice.success('bank')
+   if(payload.verb==='construct')learned=practice.success('land')
+   if(payload.verb==='move'||(payload.verb==='theme'&&previous!==data.me.theme))learned=practice.success('flat')
    syncLand(data.civic.plots);if(['furnish','equip'].includes(payload.verb)){selected=premises().furniture.length-1;homePage=0}
-   msg=payload.verb==='furnish'?'Куплено · коснись пола для размещения':'Сохранено';
+   msg=learned?'✓ Практика пройдена':payload.verb==='furnish'?'Куплено · коснись пола для размещения':'Сохранено';
    age=Date.now();
   }catch(e){msg=e.message.includes('object Object')?'Проверь введённые данные':e.message}
   finally{busy=false;panel.removeAttribute('aria-busy');if(panel.open)render()}
@@ -2174,10 +2179,10 @@ else if(o.kind===0||o.kind===8){
   const scroll=sub('.exBody')?.scrollTop||0;
   panel.dataset.view=tab;
   if(tab===11&&msg==='Данные обновлены')msg='';
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>5.0</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>5.2</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+button('tab:11','Обзор',tab===11?'primary':'')+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
    '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment,overview][tab]():'Загрузка рынка…')+'</div>';
-  if(data&&tab===0){
+  practice.civic(tab,data,sub('.exBody'));if(data&&tab===0){
    sub('.exBody').insertAdjacentHTML('beforeend',automation());
    sub('#exreserve').min=0;sub('#exreserve').setAttribute('aria-label','Оставить на складе');
   }
@@ -2192,14 +2197,14 @@ else if(o.kind===0||o.kind===8){
   busy=true;panel.setAttribute('aria-busy','true');
   try{
    if(op==='view'&&!reported)op='report';
-   data=await reborn.economy(op==='view'||op==='report'?{op}:{op,rev:data.me.rev,item,price:op==='buy'||op==='sell'?price:minimum,qty:op==='buy'||op==='sell'?qty:1,order,plan:op==='plan'?draft:[],reserve:op==='auto'?reserve:0});
-   if(op==='report'){
+   const oldPlan=JSON.stringify(data?.me?.plan);data=await reborn.economy(op==='view'||op==='report'?{op}:{op,rev:data.me.rev,item,price:op==='buy'||op==='sell'?price:minimum,qty:op==='buy'||op==='sell'?qty:1,order,plan:op==='plan'?draft:[],reserve:op==='auto'?reserve:0});
+   const learned=op==='plan'&&data.me.plan.length&&oldPlan!==JSON.stringify(data.me.plan)&&practice.success('plan');if(op==='report'){
     orbit.accept(data);reported=true;report=data.report;
     if(report?.cycles&&!panel.open&&mode==='city')notify('Завод · '+report.cycles+' циклов · продажи '+report.sales+' ₭ · отчёт на бирже');
    }
    syncLand(data.civic.plots);age=Date.now();build(data.project);
    if(!price)price=data.prices[item];
-   if(!quiet)msg=({auto:'Автопродажа включена',stop:'Автопродажа отключена',report:'Счёт загружен',plan:'План принят',upgrade:'Линия запущена',project:'Дрон доставлен',cancel:'Заявка отменена',view:'Данные обновлены'})[op]||'Исполнено '+data.filled+' шт. · остаток смотри на складе';
+   if(!quiet)msg=learned?'✓ Практика пройдена · план принят':({auto:'Автопродажа включена',stop:'Автопродажа отключена',report:'Счёт загружен',plan:'План принят',upgrade:'Линия запущена',project:'Дрон доставлен',cancel:'Заявка отменена',view:'Данные обновлены'})[op]||'Исполнено '+data.filled+' шт. · остаток смотри на складе';
    if(panel.open&&(!quiet||!panel.contains(document.activeElement)||document.activeElement.tagName!=='INPUT'))render();
   }catch(e){msg=typeof e.message==='string'&&!e.message.includes('object Object')?e.message:'Проверь количество и цену';if(panel.open)sub('#exMsg').textContent=msg}
   finally{age=Date.now();busy=false;panel.removeAttribute('aria-busy')}
@@ -2268,7 +2273,7 @@ else if(o.kind===0||o.kind===8){
  };
  window.addEventListener('keydown',e=>{if(panel.open)e.stopImmediatePropagation()},true);
  panel.onclose=()=>{disposeRoom();pendingOp=null};
- $('#marketBtn').onclick=()=>open(11);
+ $('#marketBtn').onclick=()=>open(11);$('#marketBtn').openPractice=open;
  rooms.addEventListener('click',e=>{if(e.target.closest('.terminalLink'))open(mode==='shop'?0:1)});
  setInterval(()=>{
   if(document.hidden)return;
@@ -2280,7 +2285,7 @@ else if(o.kind===0||o.kind===8){
 })();
 
 const skyline=panorama({city,group,box,orb,inst,glow});
-import {wetStreet,createCity50,createCampus50,study50} from './campus.js?v=51';
+import {wetStreet,createCity50,createCampus50,study50} from './campus.js?v=52';
 const kit50={city,box,orb,group,cyl,ring,glow,inst,board,block};
 const metropolis=createCity50(kit50);
 let campus50,atUni=false;
@@ -2295,13 +2300,29 @@ function enterUniversity(){
  $('#clubNav span').textContent='';$('#clubList').textContent='Кафедры'
 }
 function openSeat50(i){if(atUni)campusMenu(Math.max(0,i));else sit35(i)}
-import {guide51} from './guide51.js?v=51';
-const tour51=guide51({profileKey,release,route,enterUniversity});
-function campusMenu(i){release();study50(i,reborn,release,tour51.study)}
+import {guide51} from './guide51.js?v=52';
+import {practice52} from './practice52.js?v=52';
+const tour51=guide51({profileKey,release,route,enterUniversity,practice:()=>practice.show(),stopPractice:()=>practice.stop()});
+const practice=practice52(profileKey,{release,notify,pause:tour51.pause,start(id){
+ if(atUni)exitRoom()
+ if(mode!=='city'||inside||riding||orbit.space()||race>=0||transit.flying())return
+ if(id==='battle')return lobby()
+ if(id==='robot')return factory()
+ const orbitTab={python:5,observe:3,career:10,shares:6,mining:1,fleet:8,project:11}[id]
+ if(orbitTab!=null)return orbit.open(orbitTab)
+ if(id==='flight'||id==='freight')return orbit.open(id==='flight'?1:0)
+ if(id==='race')return route(4)
+ const tab={firm:5,flat:8,plan:1,bank:7,land:6}[id]
+ if(tab!=null)return $('#marketBtn').openPractice(tab)
+ enterUniversity();if(atUni)campusMenu({exam:1,vault:3,science:5}[id])
+}})
+$('#help51').insertAdjacentHTML('afterend','<button id="learn52">Практика →</button>')
+$('#learn52').onclick=practice.show
+function campusMenu(i){release();study50(i,reborn,release,(...args)=>{tour51.study(...args);practice.study(...args)})}
 
 const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
-import {expedition} from './orbit.js?v=51';
-const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
+import {expedition} from './orbit.js?v=52';
+const orbit=expedition({practice,city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
  hero:()=>hero,net:v=>reborn.economy(v),lesson:v=>reborn.lesson(v),reborn,
  available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),
  enter:world=>{enterScene(world);bloom.strength=.32},
@@ -2330,7 +2351,7 @@ function walkColony(dt){
 }
 let pauseFrame=0,last=performance.now();
 function frame(now){
-transit.frame(now-last,fidelity,!orbit.space()&&mode==='city'&&!inside,hero,!!(playing&&q));let dt=clamp((now-last)/1000,0,.06);last=now;clock+=dt;gameDelta=dt;syncFrame(dt);orbit.update(dt,az);
+transit.frame(now-last,fidelity,!orbit.space()&&mode==='city'&&!inside,hero,!!(playing&&q));let dt=clamp((now-last)/1000,0,.06);last=now;clock+=dt;gameDelta=dt;syncFrame(dt);orbit.update(dt,az);practice.frame(mode,playing,q||!$('article').hidden&&mode==='arena'&&playing,wonAt!=null,hp/maxHP,atk&&t-atk.start<atk.wait,life);
 tour51.frame(!login.hidden?'':atUni?'uni':mode==='city'&&!inside&&!riding&&chart.hidden&&!orbit.space()&&!transit.flying()&&race<0&&channel.hidden?'city':'',pos,az,tilt);if(mode!=="arena"){cityLoop(dt);requestAnimationFrame(frame);return}
 if(playing&&(q||coop&&(!squadBattle||squadBattle.pause))){if(now-pauseFrame>200){composer.render(0);pauseFrame=now}requestAnimationFrame(frame);return}
 animateScene(dt);

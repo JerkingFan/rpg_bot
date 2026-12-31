@@ -1,7 +1,7 @@
 import {command} from './armada.js?v=41';
 import {capital} from './capital.js?v=41';
 import {frontier} from './frontier.js?v=41';
-import {workshop} from './studio.js?v=41';
+import {workshop} from './studio.js?v=52';
 import {explorer} from './voyager.js?v=41';
 import {settlements} from './colonies.js?v=41';
 const $=id=>document.getElementById(id);
@@ -71,10 +71,17 @@ export function expedition(api){
  function soaring(dt){
   if(!flight)return false;
   if(flight.free){explore.frame(dt,flight.keys);return true}flight.time+=dt;
-  if(flight.time>=10){land(flight.id);return true}
+  if(flight.time>=10){
+   const piloted=flight.piloted
+   land(flight.id)
+   if(piloted)api.practice.success('flight')
+   else if(api.practice.current()==='flight')notify('Посадка на автопилоте. На обратном рейсе управляй кораблём пальцем или WASD.')
+   return true
+  }
   const k=flight.keys;
   flight.x=Math.max(-5,Math.min(5,flight.x+dt*6*((k.KeyD||0)-(k.KeyA||0))));
   flight.y=Math.max(-3,Math.min(3,flight.y+dt*5*((k.KeyW||0)-(k.KeyS||0))));
+  if(Math.abs(flight.x)+Math.abs(flight.y)>.25)flight.piloted=true;
   worlds.animate(flight.time/10,cam,flight);
   helm.firstElementChild.textContent=flight.time<2?'Кольца · WASD или веди пальцем':titles[flight.id]+'  /  '+flight.points+' из 3  ·  '+Math.ceil(10-flight.time)+' с';
   return true
@@ -285,6 +292,7 @@ export function expedition(api){
   content.innerHTML=h;
   if(tab===9)practice35(data);
   if(tab===10)academy36();if(tab===11)reborn40();
+  api.practice.orbit(tab,content,!!find(zone)&&here(find(zone)));
   if(tab===8)fleet34.bind(data,render,post);
   if(tab===6)exchange.bind(data,render,(...args)=>post(...args).catch(e=>status.textContent=e.message));
   if(tab===5)studio.bind(data,F,api,r=>{accept(r);if(tab===5)render()});
@@ -295,7 +303,10 @@ export function expedition(api){
   busy=true;status.textContent='Отправляем…';
   try{
    const r=await api.net({op,verb,rev:data.me.rev,...extra});
-   accept(r);render();status.textContent=r.filled||'';return status.textContent
+   const changed=op!=='career'||r.me.career!==data.me.career;
+   accept(r);render();
+   const learned=api.practice.posted(op,verb,changed);
+   status.textContent=(learned?'✓ Практика пройдена · ':'')+(r.filled||'');return status.textContent
   }finally{busy=false}
  }
  async function send(verb='',extra={}){
@@ -308,11 +319,12 @@ export function expedition(api){
     explore.start(zone,F.bodies,result.me.atlas)
    }
    if(verb==='dock'||verb==='recall')land(result.freight.planet);
+   if(verb==='observe')api.practice.success('observe');
    if(verb==='scan')explore.scanned(extra.target,result.me.atlas);
    if(verb==='fly')launch(extra.target);
    accept(result);
    if(verb==='drop'||verb==='return'||verb==='load'){selected=null;waypoint=null}
-   if(verb==='load'||verb==='drop'){menu.close();notify(verb==='load'?'Груз принят':'Доставка оплачена')}
+   if(verb==='load'||verb==='drop'){menu.close();if(verb==='drop')api.practice.success('freight');notify(verb==='load'?'Груз принят':'Доставка оплачена')}
    status.textContent=verb==='observe'?'Верно! +1 к рейтингу пилота':verb==='return'?'Товар и деньги возвращены':'';
    render()
   }catch(e){status.textContent=e.message||'Нет связи. Обнови данные.';

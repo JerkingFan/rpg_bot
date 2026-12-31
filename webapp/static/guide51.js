@@ -22,7 +22,8 @@ const book=[
 ]
 const $=s=>document.querySelector(s)
 const button=(id,label)=>'<button type="button" data-tour="'+id+'">'+label+'</button>'
-export function guide51({profileKey,release,route,enterUniversity}){
+export function guide51(api){
+ const {profileKey,release,route,enterUniversity}=api
  const key=profileKey+'city.welcome.51'
  let state={step:0,status:'new'}
  try{
@@ -43,9 +44,9 @@ export function guide51({profileKey,release,route,enterUniversity}){
   const title=welcome?'Добро пожаловать в Неоново':done?'Первый маршрут пройден':'Путеводитель по городу'
   modal.innerHTML='<div class="eyebrow51">НЕОНОВО　 /　 ПЕРВЫЕ ШАГИ</div><h2>'+title+'</h2>'+
    (welcome?'<p>Это город твоего класса. Здесь можно сражаться с боссами, программировать роботов и строить компании. Задачи из REBORN помогают открывать технологии.</p><div class="path51">01　Осмотрись и проложи маршрут<br>02　Встреться с преподавателем<br>03　Реши задачу и загляни в лабораторию</div><p>Пойдём вместе? Без таймера, оценок и покупок.</p>'+button('start','Начать обучение')+button('pause','Сам разберусь'):
-    done?'<p>Теперь ты знаешь, где потренироваться. Для зачёта домашней работы открой «Задания» вверху. А сейчас выбери следующую цель на карте.</p>'+button('0','К арене')+button('2','К роботам')+button('book','Справочник')+button('close','Закрыть'):
+    done?'<p>Теперь ты знаешь, где потренироваться. Для зачёта домашней работы открой «Задания» вверху. А сейчас выбери следующую цель на карте.</p>'+button('practice','Практика →')+button('book','Справочник')+button('close','Закрыть'):
     '<p>Здесь можно повторить маршрут или выбрать интересующую тему.</p>'+
-    (state.status!=='done'?button('start','Продолжить · '+(state.step+1)+' / 8'):'')+button('restart','С начала')+
+    (state.status!=='done'?button('start','Продолжить · '+(state.step+1)+' / 8'):'')+button('practice','Практика →')+button('restart','С начала')+
     (state.status==='active'?button('pause','Отложить')+button('skip','Пропустить шаг'):'')+button('close','Закрыть')+
     book.map(([name,desc,act])=>'<details><summary>'+name+'</summary><p>'+desc+'</p>'+(act&&context==='city'?button(act,/^\d$/.test(act)?'Проложить маршрут':'Открыть'):'')+'</details>').join(''))
   if(!modal.open)modal.showModal()
@@ -67,10 +68,10 @@ export function guide51({profileKey,release,route,enterUniversity}){
   if(!id)return
   if(id==='book')return show('book')
   modal.close()
-  if(id==='pause')pause()
+  if(id==='practice')return api.practice();if(id==='pause')pause()
   if(id==='skip'&&state.step===7){state.status='done';save();clear();return}
   if(id==='skip')advance(state.step)
-  if(id==='start'||id==='restart'){
+  if(id==='start'||id==='restart'){api.stopPractice();
    if(id==='restart'){state.step=0;distance=0}
    state.status='active';save();origin=null
   }
@@ -135,5 +136,5 @@ export function guide51({profileKey,release,route,enterUniversity}){
   card.hidden=false
   if(target){marked=$(target);marked?.classList.add('mark51')}
  }
- return {frame,study,mapped:()=>advance(2)}
+ return {frame,study,pause,mapped:()=>advance(2)}
 }

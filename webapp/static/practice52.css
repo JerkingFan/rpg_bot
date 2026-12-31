@@ -1,0 +1,18 @@
+#practice52{width:min(670px,94vw);max-height:91dvh;box-sizing:border-box;padding:18px;border:1px solid #74f2cf66;border-radius:20px;background:linear-gradient(135deg,#153f48,#111830 65%);color:white;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;font:500 15px/1.45 system-ui;text-align:left}
+#practice52::backdrop{background:#02091cbd}
+#practice52 h2{font:850 24px/1.15 system-ui;margin:10px 0}
+#practice52 p{margin:8px 0 14px}
+#practice52 .top52{display:flex;align-items:center;justify-content:space-between;font:750 13px system-ui;color:#8ef7d8}
+#practice52 button,#coach52 button,.coachNote52 button{border:1px solid #84d9ff55;border-radius:11px;background:#1a3050;color:white;font:700 14px system-ui;padding:10px;cursor:pointer;touch-action:manipulation}
+#practice52 .list52{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+#practice52 .list52 button{text-align:left}
+#practice52 small{display:block;color:#86eed8;margin-bottom:4px}
+#practice52 button:hover,#practice52 .begin52,#coach52 button{background:#8ff1cc;color:#10273a}
+#practice52 button:hover small{color:#193d4a}
+#coach52{position:fixed;top:24%;left:2%;max-width:29vw;z-index:32;background:#0b1c34ee;color:#fff;padding:9px;border-radius:12px;border:1px solid #85ffcf80;font:650 13px/1.35 system-ui;pointer-events:none}
+#coach52 button{pointer-events:auto;font-size:12px;margin:6px 4px 0 0;padding:7px}
+.coachNote52{background:#103e45;color:#aeffdf;padding:8px 10px;border-radius:9px;font:650 13px/1.35 system-ui;margin-bottom:6px;grid-column:1/-1}
+#cityUI #learn52{position:absolute;pointer-events:auto;z-index:16;right:12px;top:calc(20% + 133px);background:#8be8ce;color:#0c2434;border:1px solid #81ffda;padding:9px;font:700 13px system-ui}
+#orbitOpen[hidden]~#learn52,body:has(#tour51:not([hidden])) #learn52{display:none!important}
+@media(max-height:500px){#cityUI #learn52{top:calc(17% + 110px);font-size:11px;padding:7px}#coach52{font-size:11px;top:17%;padding:7px}#practice52{padding:10px 16px;font-size:13px}#practice52 h2{font-size:20px}.coachNote52{font-size:11px}}
+@media(max-width:500px){#practice52 .list52{grid-template-columns:1fr}}

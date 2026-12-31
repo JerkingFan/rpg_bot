@@ -101,6 +101,7 @@ export function workshop({box,orb,group,glow,city,inst}){
     const r=await api.net({op:'robot',verb,program:verb==='stop'?'':draft,rev:d.me.rev});
     const v=r.filled;
     if(verb==='test'){
+     api.practice.python(v,draft)
      output='Пробный запуск · '+(v.plan.map(i=>d.items[i]).join(' → ')||'штатный план')+' · '+(v.offer?f.goods[v.offer.item]+' +'+v.offer.fee+' ₭':'нет нового рейса')+' · вывод: '+(v.output.join(' ')||'—')
     }else output=verb==='start'?'Программа на сервере. Первый запуск в следующем цикле.':'Автоматизация остановлена';
     out.textContent=output;accept(r)

@@ -63,7 +63,7 @@ export function createCity50({city,group,orb,cyl,box,glow,board,block,ring,inst}
  board(g,'АКАДЕМИЯ  ↗',4.75,2.29,20,3.3,.58,'#123645','#baffed')
  ring(g,ice,5,.11,20,1.25)
  // South observatory
- block(0,49,21,12,12)
+ block(0,48.4,21,13.2,12)
  box(g,ink,0,4,49,21,8,12)
  for(let x=-10;x<=10;x+=2){
   cyl(g,ivory,x,4,42.8,.53,8,.53)
