@@ -132,7 +132,7 @@ async def dashboard(db):
         firm=world.get("companies",{}).get(p.get("firm"),{})
         group,paths=resolve(rows,u.id,u.current_topic_id,scores.get(u.id,{}))
         students.append(dict(id=u.id,name=u.username or str(u.id),group=group,topic=topics.get(u.current_topic_id),
-            paths=paths,learned=p.get("tech",[]),metrics=metrics.get(u.id,{}),cash=p.get("cash",0),
+            paths=paths,learned=p.get("tech",[]),metrics=metrics.get(u.id,{}),cash=u.coins+(0 if p.get("wallet41") else p.get("cash",0)),
             company=firm.get("name"),play=p.get("play40",{}),income=p.get("pilot_pay",0)))
     return dict(students=students,topics=topics,tech=TECH,rules=[dict(id=r.id,kind=r.kind,student=r.student,
         group=r.label,tech=r.tech,threshold=r.threshold,topics=json.loads(r.topics),title=r.title,until=r.until)

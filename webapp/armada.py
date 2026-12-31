@@ -1,4 +1,5 @@
 """Corporate fleets and regional exchanges. One turn is five minutes."""
+from webapp.federation import active
 from webapp.civic import require, ledger
 
 PORTS = [0, 1, 2, 8, 9, 10, 11, 12]
@@ -90,6 +91,7 @@ def act(w,uid,c):
             f["stock"][j]-=a
         if tech>=15:
             duration=max(1,duration-1)
+        if active(f,3): duration=max(1,duration-1)
         due=(n["queue"][-1]["due"] if n["queue"] else t)+duration
         n["queue"].append(dict(fleet=c.role,hull=c.theme,due=due))
         msg=f"Верфь · флот {c.role+1} · −{cost} ₭"
@@ -133,6 +135,7 @@ def act(w,uid,c):
         g=n["groups"][c.role]
         cap,_,hp=stats(g)
         if f.get("relay"): cap+=8
+        if active(f,7): cap+=16
         cap+=min(5,p.get("perks",{}).get("level",0)//3)
         if tech>=9:
             cap+=12
@@ -148,7 +151,7 @@ def act(w,uid,c):
             require(c.reserve<=cap and all(origin[j]>=a for j,a in enumerate(cargo)) and f["cash"]>=fuel*4,"Проверь груз, вместимость и деньги на топливо")
             f["cash"]-=fuel*4
             origin[i]-=c.reserve
-            g.update(to=port,start=t,eta=t+fuel,cargo=cargo,guard=False)
+            g.update(to=port,start=t,eta=t+max(1,fuel-int(active(f,4))),cargo=cargo,guard=False)
             msg=f"Вылет · топливо −{fuel*4} ₭"
         elif v=="scrap":
             require(src==0 and c.role==len(n["groups"])-1,"Сначала верни последний флот на Землю")
@@ -156,6 +159,7 @@ def act(w,uid,c):
             msg="Флот списан"
         elif v=="repair":
             fee=(1 if 10 in p.get("tech",[]) else 2)*g["damage"]
+            if active(f,5): fee=(fee+1)//2
             require(fee and f["cash"]>=fee,"Ремонт не требуется или не хватает денег")
             f["cash"]-=fee
             g["damage"]=0

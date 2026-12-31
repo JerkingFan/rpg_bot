@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from database.base import async_session
 from database.models import CityEconomy
 from webapp.deps import current_user_id, require_user
-from webapp import pathways, academy, civic, parcels, freight, robots, shares, frontier, armada
+from webapp import federation, pathways, academy, civic, parcels, freight, robots, shares, frontier, armada
 
 router = APIRouter(prefix="/api/city")
 PERIOD = 300
@@ -32,7 +32,7 @@ PUBLIC = (NPC, PORT)
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight", "robot", "shares", "frontier","armada","career","relay","pulse"] = "view"
+    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight", "robot", "shares", "frontier","armada","career","relay","pulse","gear"] = "view"
     program: str = Field(default="", max_length=1800)
     verb: str = Field(default="", max_length=16)
     title: str = Field(default="", max_length=24)
@@ -236,6 +236,7 @@ def advance(w, target):
         freight.tick(w, note)
         shares.tick(w,note)
         frontier.tick(w)
+        federation.tick(w)
         armada.tick(w)
         w["history"].append([w["tick"]*PERIOD, w["prices"][:], w["volume"]])
         del w["history"][144:]
@@ -249,8 +250,16 @@ def apply(w, uid, c):
     filled = None
     check(c.rev == p["rev"], "Состояние изменилось. Обнови терминал.")
     own = [o for o in w["orders"] if o["uid"] == uid]
-    if c.op=="relay":
-        filled=pathways.project(w,p,c.amount)
+    if c.op=="gear":
+        prices=[150,220,360,450,550,720]
+        owned=p.setdefault("wardrobe",[])
+        check(c.target<len(prices) and c.target not in owned,"Предмет уже куплен или недоступен")
+        check(p["cash"]>=prices[c.target],"Недостаточно пепла")
+        p["cash"]-=prices[c.target]
+        owned.append(c.target)
+        filled="Предмет добавлен в шкаф"
+    elif c.op=="relay":
+        filled=federation.build(w,p,c.target,c.amount)
     elif c.op=="career":
         level,title,_=academy.CAREERS[c.role]
         check(p.get("credits",0)>=level,"Сначала реши задачи по назначенной теме")
@@ -327,7 +336,8 @@ async def transact(user=None, command=None):
             payload = await db.scalar(select(CityEconomy.payload).where(CityEconomy.id == 1))
             if payload:
                 cached = json.loads(payload)
-                if "plots" in cached and cached["tick"] >= int(time.time())//PERIOD and "code" in cached["accounts"].get(str(user),{}):
+                if "plots" in cached and cached["tick"] >= int(time.time())//PERIOD and cached["accounts"].get(str(user),{}).get("wallet41") and "code" in cached["accounts"][str(user)]:
+                    cached["accounts"][str(user)]["cash"]=pupil.coins
                     return snapshot(cached, str(user))
         await db.execute(update(CityEconomy).where(CityEconomy.id == 1)
                          .values(id=1))
@@ -338,9 +348,11 @@ async def transact(user=None, command=None):
             db.add(row)
         w = json.loads(row.payload)
         migrated=parcels.migrate(w)
+        users=await federation.wallets(db,w)
         before = w["tick"]
         advance(w, min(now, before+288))
         if w["tick"] < now:
+            federation.flush(w,users)
             row.payload = json.dumps(w, ensure_ascii=False)
             return None
         result = dict(plots=parcels.directory(w))
@@ -348,12 +360,15 @@ async def transact(user=None, command=None):
             uid = str(user)
             fresh = uid not in w["accounts"]
             if fresh:
-                w["accounts"][uid] = account()
+                await db.refresh(pupil,with_for_update=True)
+                w["accounts"][uid] = dict(account(),cash=500+pupil.coins,wallet41=True)
+                users[uid]=pupil
                 note(w, uid, "Открыт промышленный счёт · +500 ₭")
             migration = "code" not in w["accounts"][uid]
             civic.register(w,uid)
             if command.op=="pulse":
                 p=w["accounts"][uid]
+                federation.flush(w,users)
                 clock=p.setdefault("play40",{})
                 ts=int(time.time())
                 elapsed=min(65,max(0,ts-clock.get("at",ts)))
@@ -370,7 +385,7 @@ async def transact(user=None, command=None):
             if command.op in ("manifest", "freight", "report", "robot","shares","frontier","armada","career","relay"):
                 profile["research"]=academy.research(w,w["companies"].get(result["me"].get("firm")))
                 firm=w["companies"].get(p.get("firm"))
-                passport.update(missing=pathways.crew(w,firm),relay=bool(firm and firm.get("relay")))
+                passport.update(projects=federation.options(w,firm),missing=pathways.crew(w,firm),relay=bool(firm and firm.get("relay")))
                 result["passport"]=passport
                 result["academy"]=profile
                 result["armada"] = armada.view(w,result["me"])
@@ -388,7 +403,10 @@ async def transact(user=None, command=None):
                 p["seen"] = dict(tick=w["tick"], made=p["made"][:], sales=p["sales"], spent=p["spent"])
             if fresh or migration or command.op != "view":
                 before = -1
-        if migrated or before != w["tick"]:
+        federation.flush(w,users)
+        if user is not None and "passport" in result:
+            result["passport"]["coins"]=result["me"]["cash"]
+        if migrated or before != w["tick"] or users:
             row.payload = json.dumps(w, ensure_ascii=False)
         return result
 

@@ -510,3 +510,17 @@ class CityPath(Base):
     title: Mapped[str] = mapped_column(String(60))
     started: Mapped[datetime] = mapped_column(DateTime,default=datetime.utcnow)
     until: Mapped[int] = mapped_column(Integer)
+
+
+# Keep unrelated ORM edits from overwriting a newer city payment.
+from sqlalchemy import event, inspect, select
+from sqlalchemy.orm.exc import StaleDataError
+
+
+@event.listens_for(User, "before_update")
+def protect_wallet(mapper, connection, user):
+    history=inspect(user).attrs.coins.history
+    if history.has_changes() and history.deleted:
+        actual=connection.scalar(select(User.coins).where(User.id==user.id).with_for_update())
+        if actual!=history.deleted[0]:
+            raise StaleDataError("Баланс изменился, обновите кошелёк")

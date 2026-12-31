@@ -43,3 +43,21 @@ def grade(card, value):
     if not isinstance(value, str) or not value.strip() or len(value) > 256:
         return False
     return check_answer(value.strip(), card["expected"])[0]
+
+
+async def homework(session,user):
+    from utils.time import local_today
+    if not user.current_topic_id:
+        return None
+    row=(await session.execute(select(DailyAssignment,Task,Topic.title)
+        .join(Task,Task.id==DailyAssignment.task_id).join(Topic,Topic.id==Task.topic_id)
+        .where(DailyAssignment.user_id==user.id, DailyAssignment.is_completed.is_(False),
+            DailyAssignment.forgiven.is_(False),DailyAssignment.assigned_date<=local_today(),
+            Task.topic_id==user.current_topic_id,
+            or_(Task.target_user_id.is_(None),Task.target_user_id==user.id),
+            func.length(func.trim(Task.answer))>0,func.length(func.trim(Task.text))>0)
+        .order_by(DailyAssignment.assigned_date,DailyAssignment.id).limit(1))).first()
+    if row:
+        assignment,task,title=row
+        return dict(assignment=assignment.id,topic_id=task.topic_id,task_id=task.id,
+            topic=title,text=task.text,expected=task.answer,token=secrets.token_urlsafe(16))

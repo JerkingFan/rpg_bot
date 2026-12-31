@@ -91,6 +91,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 # ─────────────────────────── Модели запросов ───────────────────────────
 
 class AnswerIn(BaseModel):
+    round_token: str | None = Field(default=None,max_length=64)
     answer: str = Field(min_length=1, max_length=1000)
     seconds: int | None = Field(default=None, ge=0, le=7200)
 
@@ -720,10 +721,30 @@ def create_app(bot: Bot | None = None) -> FastAPI:
             assignment = await session.get(DailyAssignment, assignment_id)
             if not assignment or assignment.user_id != user_id:
                 raise HTTPException(status_code=404, detail="Задание не найдено")
+            card=None
+            if body.round_token:
+                from webapp import city
+                p=city.players.get(user_id,{})
+                card=p.get("team_card",{})
+                b=city.battle
+                if (not b or not b["pause"] or not p.get("team") or p.get("done")
+                    or card.get("key")!=(b["id"],b["round"]) or card.get("token")!=body.round_token
+                    or card.get("assignment")!=assignment_id or card.get("topic_id")!=user.current_topic_id
+                    or assignment.forgiven or assignment.task_id!=card.get("task_id")):
+                    if card.get("token")==body.round_token:
+                        p.pop("team_card",None)
+                    raise HTTPException(409,"Раунд или тема изменились")
+                if assignment.is_completed:
+                    card["submitted"]=assignment.is_correct is True
+                    return {"status":"correct" if card["submitted"] else "wrong"}
             if assignment.is_completed:
                 raise HTTPException(status_code=409, detail="Задание уже закрыто")
 
             task = await session.get(Task, assignment.task_id)
+            if card and (not task or task.topic_id!=user.current_topic_id or task.answer!=card["expected"]
+                         or task.text!=card["text"] or task.target_user_id not in (None,user_id)):
+                p.pop("team_card",None)
+                raise HTTPException(409,"Задание изменилось")
             if not task:
                 raise HTTPException(status_code=404, detail="Задание не найдено")
 
@@ -750,6 +771,7 @@ def create_app(bot: Bot | None = None) -> FastAPI:
                 if body.seconds is not None:
                     assignment.time_spent_seconds = body.seconds
                 await session.commit()
+                if card: card["submitted"]=True
                 return {
                     "status": "correct",
                     "correct_answer": task.answer,
@@ -778,6 +800,7 @@ def create_app(bot: Bot | None = None) -> FastAPI:
             if body.seconds is not None:
                 assignment.time_spent_seconds = body.seconds
             await session.commit()
+            if card: card["submitted"]=False
             return {
                 "status": "wrong",
                 "correct_answer": task.answer,

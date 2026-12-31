@@ -1,4 +1,4 @@
-import {chanceRoom} from './chance.js?v=40';
+import {chanceRoom} from './chance.js?v=41';
 import {buildCity} from './districts.js?v=30';
 
 // q — условие. answer — правильное число или массив допустимых ответов.
@@ -283,6 +283,11 @@ if(q.busy)return;
 if(q.retry){q.retry();return}
 if(q.token){
  const current=q;current.busy=true;
+ if(coop&&q.assignment){
+  try{await reborn.submit40(q.assignment,v,(Date.now()-q.started)/1000,q.token)}
+  catch(e){if(current===q){current.busy=false;$('#hint').textContent=e.message+' · обнови раунд';current.retry=current.reload}return}
+  if(current!==q||!playing)return
+ }
  if(coop){emit({type:'answer',v,token:q.token,round:currentQuiz});$('#hint').textContent='Проверяем…';setTimeout(()=>{if(q===current){q.busy=false;$('#hint').textContent='Нет подтверждения. Повтори отправку'}},4000);return}
  if(q.assignment){
   try{const r=await reborn.submit40(q.assignment,v,(Date.now()-q.started)/1000);ok=r.status==='correct'}
@@ -327,11 +332,17 @@ function quiz(){
    }
    return
   }
+  delete item.assignment;delete item.token;
   Object.assign(item,card.token?card:fallback,{busy:false,retry:null});
   const label=document.createElement('strong');
   label.textContent=card.topic;label.style.cssText='display:block;color:#78f5da;font-size:.74em;margin:0 0 .7em';
   title.replaceChildren(label,document.createTextNode(card.text||fallback.q));
   hint.textContent=card.token?'По теме из бота · тренировочный ответ не закрывает домашнее задание':typeof item.answer==='number'?'Тренировка · можно вводить √, sqrt(), π или pi. Округление до сотых.':'Тренировка · впиши ответ словами.';
+  if(coop&&item.assignment){
+   item.started=Date.now();item.reload=load;
+   hint.textContent='Личная домашняя работа REBORN · одна попытка. За ошибку возможен штраф XP.';
+   button.textContent='Сдать в REBORN'
+  }
   button.disabled=field.disabled=false;field.focus()
   if(!coop&&card.token){
    const hw=document.createElement('button');hw.type='button';hw.textContent='Выбрать домашнее задание';
@@ -875,11 +886,33 @@ for(let i=-9;i<=9;i++){box(walls,slate,i*1.6,0,0,.03,.018,32);box(walls,slate,0,
 for(let i=-3;i<=3;i++){let g=group(walls,i*4.8,0,-5.7);for(let j=0;j<2;j++){let p=group(g,0,.87+1.79*j,0);box(p,slate,0,0,0,2.37,1.72,1.73);box(p,navy,0,0,.884,2,1.32,.08);box(p,gold,.52,.39,.95,.56,.11,.08)}}
 inst(walls);cyl(pedestal,steel,0,.09,0,3.8,.18,3.8);ring(pedestal,mint,0,.19,0,1.71,.033);ring(pedestal,gold,0,1.64,-1.41,1.96,.044).rotation.x=0;
 function indoor(name){leave();mode=name;ui.classList.add('indoor');rooms.hidden=false;museum.visible=musicHall.visible=false;pedestal.visible=name==='shop';lab.visible=!pedestal.visible;enterScene(roomScene);rooms.scrollTop=0}
-function shop(){indoor('shop');chosen=record.equip;roomScene.add(hero);hero.visible=true;pos.set(0,.19,0);legs.forEach(l=>l.rotation.x=0);roomSpin=-.29;showShop()}
+function shop(){indoor('shop');syncWardrobe41();chosen=record.equip;roomScene.add(hero);hero.visible=true;pos.set(0,.19,0);legs.forEach(l=>l.rotation.x=0);roomSpin=-.29;showShop()}
 function exitRoom(){if(mode==='club'||mode==='chance'){ui.classList.remove('clubWalk');tilt=clubTilt;$('#call').hidden=true}if(mode==="chance")rooms.replaceChildren();wear(record.equip);home()}
+let balance41=null;
+async function syncWardrobe41(){
+ try{
+  const {me}=await reborn.economy({op:'view'});
+  balance41=me;
+  for(const id of me.wardrobe||[])if(!record.owned.includes(id))record.owned.push(id);
+  keep();if(mode==='shop')showShop()
+ }catch(e){if(mode==='shop')notify(e.message)}
+}
 function showShop(){
 wear(chosen);let has=record.owned.includes(chosen),active=chosen===record.equip;
-rooms.innerHTML='<button class="terminalLink">Биржа ↗</button> <small>МАГАЗИН　 /　 ◆ '+record.money+'</small><h3>Примерочная</h3><p>Выбери аксессуар. Надетый предмет останется на персонаже в городе и на арене.</p><div class="goods">'+goods.map(([s,c],i)=>'<button data-gear="'+i+'" class="'+(chosen===i?'active':'')+'">'+s+'<span>'+(record.equip===i?'Надето':record.owned.includes(i)?'В шкафу':c+' ◆')+'</span></button>').join('')+'</div><div class="line"><button id="turnItem">Повернуть</button><button class="action" id="buy">'+(chosen<0?'Выбери вещь':active?'Снять':has?'Надеть':'Купить за '+goods[chosen][1]+' ◆')+'</button></div><div class="line"><button id="exitRoom">← В город</button></div>';
+rooms.innerHTML='<button class="terminalLink">Биржа ↗</button> <small>Очки стиля　 /　 ◆ '+record.money+'</small><h3>Примерочная</h3><p>Выбери аксессуар. Надетый предмет останется на персонаже в городе и на арене.</p><div class="goods">'+goods.map(([s,c],i)=>'<button data-gear="'+i+'" class="'+(chosen===i?'active':'')+'">'+s+'<span>'+(record.equip===i?'Надето':record.owned.includes(i)?'В шкафу':c+' ◆')+'</span></button>').join('')+'</div><div class="line"><button id="turnItem">Повернуть</button><button class="action" id="buy">'+(chosen<0?'Выбери вещь':active?'Снять':has?'Надеть':'Купить за '+goods[chosen][1]+' ◆')+'</button></div><div class="line"><button id="exitRoom">← В город</button></div>';
+if(!has&&chosen>=0&&balance41){
+ const buy=document.createElement('button'),id=chosen;
+ buy.textContent='Купить за '+goods[id][1]+' пепла · баланс '+balance41.cash;
+ buy.onclick=async()=>{
+  if(!buy.dataset.sure){buy.dataset.sure='1';buy.textContent='Подтвердить списание '+goods[id][1]+' пепла';return}
+  buy.disabled=true;
+  try{
+   const r=await reborn.economy({op:'gear',target:id,rev:balance41.rev});balance41=r.me;
+   if(!record.owned.includes(id))record.owned.push(id);
+   keep();if(mode==='shop')showShop()
+  }catch(e){notify(e.message);syncWardrobe41()}
+ };rooms.append(buy)
+}
 for(let b of rooms.querySelectorAll('[data-gear]'))b.onclick=()=>{chosen=+b.dataset.gear;roomSpin=[2,4].includes(chosen)?pi-.24:-.32;showShop()};
 $('#turnItem').onclick=()=>roomSpin+=pi/2;$('#buy').disabled=chosen<0;$('#buy').onclick=()=>{if(!has){let price=goods[chosen][1];if(record.money<price)return notify('Не хватает '+(price-record.money)+' ◆');record.money-=price;record.owned.push(chosen)}record.equip=active?-1:chosen;keep();chirp();showShop()};$('#exitRoom').onclick=exitRoom}
 // Учебный язык робота. Программа разбирается без исполнения произвольного JS.
@@ -2124,7 +2157,7 @@ else if(o.kind===0||o.kind===8){
   const scroll=sub('.exBody')?.scrollTop||0;
   panel.dataset.view=tab;
   if(tab===11&&msg==='Данные обновлены')msg='';
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>4.0</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>4.1</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+button('tab:11','Обзор',tab===11?'primary':'')+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
    '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment,overview][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
@@ -2231,7 +2264,7 @@ else if(o.kind===0||o.kind===8){
 
 const skyline=panorama({city,group,box,orb,inst,glow});
 const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
-import {expedition} from './orbit.js?v=40';
+import {expedition} from './orbit.js?v=41';
 const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
  hero:()=>hero,net:v=>reborn.economy(v),lesson:v=>reborn.lesson(v),reborn,
  available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),

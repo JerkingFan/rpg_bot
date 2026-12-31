@@ -35,11 +35,12 @@ export function command(){
    h+=card('Земля · снабжение','<p>'+goods(f.stock)+'</p><p>Личный склад · '+goods(d.me.goods)+'</p>'+row(pick('item34',d.items,item)+field('q34',qty)+btn('supply','Внести в компанию')));
    h+=card('Очередь · '+f.queue.length+'/5','<p>До 3 флотов, по '+(d.academy.research>=5?10:8)+' кораблей. На время постройки флот остаётся на Земле.</p>'+pick('role34',slots,role)+f.queue.map(x=>'<p>'+time(x.due)+' · '+ships[x.hull]+' → '+(x.fleet+1)+'</p>').join(''));
    a.hulls.forEach(([cost,need,cap,power,hp,duration],i)=>{
-    h+=card(ships[i],'<div class="ship34 s'+i+'"></div><p>Трюм '+cap+' · сила '+power+' · броня '+hp+'</p><p>'+goods(need.map((v,k)=>k===1&&d.me.tech.includes(9)?v-1:v))+'</p>'+btn('build:'+i,'Построить · '+cost+' ₭ · '+Math.max(1,duration-(d.academy.research>=15?1:0))*5+' мин',true))
+    h+=card(ships[i],'<div class="ship34 s'+i+'"></div><p>Трюм '+cap+' · сила '+power+' · броня '+hp+'</p><p>'+goods(need.map((v,k)=>k===1&&d.me.tech.includes(9)?v-1:v))+'</p>'+btn('build:'+i,'Построить · '+cost+' ₭ · '+Math.max(1,duration-(d.academy.research>=15?1:0)-Number(d.passport.projects[3].state==='ready'))*5+' мин',true))
    })
   }else if(page===2&&count){
    role=Math.min(role,count-1);
    const g=f.groups[role],stats=[2,3,4].map(k=>g.ships.reduce((v,n,i)=>v+n*a.hulls[i][k],0));
+   if(d.passport.projects[7].state==='ready')stats[0]+=16;
    if(d.passport.relay)stats[0]+=8;
    stats[0]+=Math.min(5,Math.floor(d.me.perks.level/3));
    if(d.academy.research>=9)stats[0]+=12;
@@ -48,8 +49,8 @@ export function command(){
    else if(f.queue.some(x=>x.fleet===role))h+=card('На верфи','<p>Ожидание ввода в строй</p>');
    else{
     const fuel=1+Math.floor(Math.abs(a.ports.indexOf(g.at)-dest)/3);
-    h+=card(place(g.at)+' · отправка','<p>'+goods(stock(g.at))+'</p>'+row(pick('dest34',a.names,dest)+pick('item34',d.items,item)+field('load34',0,stats[0],0))+'<p>0 — без груза. При прибытии груз перейдёт на склад порта.</p>'+btn('send','Вылет · '+fuel*4+' ₭ · '+fuel*5+' мин',true));
-    h+=card('Тактика','<p>Бой длится 3 цикла. Участники остаются на позиции до исхода боя. Уход последнего защитника снимает контроль.</p>'+row((g.at>=8?btn(g.guard?'standby':'claim',g.guard?'Снять охрану':'Занять орбиту',true):'')+(g.damage?btn('repair','Ремонт · '+g.damage*(d.me.tech.includes(10)?1:2)+' ₭'):'')+(!g.at&&role===count-1?btn('scrap','Списать флот'):'') ))
+    h+=card(place(g.at)+' · отправка','<p>'+goods(stock(g.at))+'</p>'+row(pick('dest34',a.names,dest)+pick('item34',d.items,item)+field('load34',0,stats[0],0))+'<p>0 — без груза. При прибытии груз перейдёт на склад порта.</p>'+btn('send','Вылет · '+fuel*4+' ₭ · '+Math.max(1,fuel-Number(d.passport.projects[4].state==='ready'))*5+' мин',true));
+    h+=card('Тактика','<p>Бой длится 3 цикла. Участники остаются на позиции до исхода боя. Уход последнего защитника снимает контроль.</p>'+row((g.at>=8?btn(g.guard?'standby':'claim',g.guard?'Снять охрану':'Занять орбиту',true):'')+(g.damage?btn('repair','Ремонт · '+Math.ceil(g.damage*(d.me.tech.includes(10)?1:2)/(d.passport.projects[5].state==='ready'?2:1))+' ₭'):'')+(!g.at&&role===count-1?btn('scrap','Списать флот'):'') ))
    }
   }else if(page===3){
    const k=a.ports[port],m=a.markets[port],price=(i,n)=>Math.max(2,Math.floor((a.base[i]*(48-n)+15)/32));

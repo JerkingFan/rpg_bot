@@ -69,8 +69,29 @@ export function frontier(api,post){
  }
  const convoy=[],beams=[];
  let clock=0;
+ let orion;
  function animate(dt,craft,targets){
   clock+=dt;
+  const built=data?.passport?.projects?.[8]?.state==='ready';
+  if(built&&!orion){
+   orion=group(scene);
+   construct(orion,0);
+   for(const y of [-2,2]){
+    ring(orion,alloy,0,y,0,15,.8);
+    ring(orion,blue,0,y+.8,0,15,.2)
+   }
+   for(let j=0;j<8;j++){
+    const spoke=group(orion);spoke.rotation.y=j*Math.PI/4;
+    box(spoke,alloy,7,0,0,14,.62,.62);
+    cyl(spoke,ink,15,0,0,3,6,3);orb(spoke,amber,15,3,0,1.6,1.6,1.6)
+   }
+  }
+  if(orion){
+   orion.visible=built;
+   orion.position.copy(targets[0].position);
+   orion.position.y+=targets[0].radius+26;
+   orion.rotation.set(.3,clock*.14,.25)
+  }
   const list=data?.armada?.units||[];
   const now=Date.now()/300000;
   convoy.forEach(x=>x.visible=false);

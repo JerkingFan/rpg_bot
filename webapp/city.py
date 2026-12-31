@@ -365,7 +365,12 @@ def action(p, m, now):
                 from webapp.lessons import grade
                 if m.get("token") != card["token"]:
                     return
-                ok = grade(card, m.get("v"))
+                if card.get("assignment"):
+                    if "submitted" not in card:
+                        return
+                    ok=card["submitted"]
+                else:
+                    ok = grade(card, m.get("v"))
                 if ok:
                     p["earned_card"] = card
             else:
@@ -453,14 +458,17 @@ async def lesson(request: Request, user_id: int = Depends(current_user_id)):
     if p.get(slot, {}).get("key") != key:
         async with async_session() as session:
             user = await require_user(session, user_id)
-            card = await draw(session, user, p.setdefault("seen_tasks", {}))
+            from webapp.lessons import homework
+            card=await homework(session,user) if team_round else None
+            if not card:
+                card = await draw(session, user, p.setdefault("seen_tasks", {}))
         if players.get(user_id) is not p or p["team"] != team_round or (
             match and (battle is not match or match["round"] != key[1] or not match["pause"])
         ):
             raise HTTPException(409)
         if p.get(slot, {}).get("key") != key:
             p[slot] = dict(card, key=key)
-    return {k: v for k, v in p[slot].items() if k in ("topic", "text", "token", "empty")}
+    return {k: v for k, v in p[slot].items() if k in ("topic", "text", "token", "empty","assignment")}
 
 
 

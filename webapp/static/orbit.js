@@ -1,9 +1,9 @@
-import {command} from './armada.js?v=40';
-import {capital} from './capital.js?v=40';
-import {frontier} from './frontier.js?v=40';
-import {workshop} from './studio.js?v=40';
-import {explorer} from './voyager.js?v=40';
-import {settlements} from './colonies.js?v=40';
+import {command} from './armada.js?v=41';
+import {capital} from './capital.js?v=41';
+import {frontier} from './frontier.js?v=41';
+import {workshop} from './studio.js?v=41';
+import {explorer} from './voyager.js?v=41';
+import {settlements} from './colonies.js?v=41';
 const $=id=>document.getElementById(id);
 const titles=['Неоново','Селена','Арес'],planet=['Земля','Луна','Марс'],places=['city','selene','ares'];
 titles[11]='Аврора';titles[12]='Базальт';planet[11]=planet[12]='Колония';places[11]='aurora';places[12]='basalt';
@@ -113,8 +113,16 @@ export function expedition(api){
    h+=tasks40.map((x,i)=>'<button data-task40="'+i+'">№'+x.id+' · '+esc(x.text.slice(0,44))+'</button>').join('')+events
   }
   if(page40===1)h+='<p>Достаточно одной темы из списка. Мастерство растёт за сданные задания REBORN. Открытия сохраняются при смене темы.</p><div class="grid">'+a.paths.map((r,i)=>panel((p.tech.includes(i)?'✓ ':'')+r.name,'<p>'+esc(r.topics.join(' или ')||'Ждём тему преподавателя')+' · '+r.score+' / '+r.need+'%</p><progress max="'+r.need+'" value="'+r.score+'"></progress><p>'+esc(r.desc)+'</p>')).join('')+'</div>';
-  if(page40===2)h+=panel('Орбитальный ретранслятор','<p>+8 мест в каждом трюме. Сотрудники могут совмещать специальности. Недостающих специалистов нанимаем на один проект по 80 ₭.</p>'+[1,3,6,7,8].map(i=>'<p>'+a.paths[i].name+' · '+(a.missing.includes(i)?'Подрядчик 80 ₭':'В команде')+'</p>').join('')+(a.relay?'Построен':f?.owner===p.code?'<p>Казна '+f.cash+' ₭ · на складе '+f.stock[1]+' титана и '+f.stock[3]+' схем</p><button id="relay40">Построить · '+(250+80*a.missing.length)+' ₭ + 5 титана + 2 схемы</button>':'Постройка доступна директору компании'))+button('Открыть флот','tab:8');
-  if(page40===3)h+=panel('REBORN · '+(b.title||'Ученик'),'<p>Уровень '+b.level+' · '+a.xp+' XP · '+a.coins+' пепла · серия '+b.streak+'</p><p>Серия от 3 дней даёт дополнительную энергию за выпуск. Карты ('+b.cards+') дают +1 ₭ за доставку при наличии хотя бы одной.</p><p>Достижения · '+b.awards+' → по 1 кварцу. Победы над боссами REBORN · '+b.wins+' → по 1 схеме.</p><p>Кошелёк города · '+p.cash+' ₭</p>')+button('Профессии и лицензии','tab:10');
+  if(page40===2){
+   h+=panel('Мегапроекты · '+a.projects.filter(x=>x.state==='ready').length+' / '+a.projects.length,
+    (f?'Казна · '+f.cash+' ₭':'Создай компанию или вступи в команду')+'<p>Материалы со склада Земли. Специалисты могут совмещать роли. Подрядчик за каждую недостающую специальность — 80 ₭, уже включено в смету. Один цикл — 5 мин.</p>'+button('Открыть флот','tab:8'));
+   h+='<div class="grid">'+a.projects.map((x,i)=>panel(x.name,'<p>'+esc(x.effect)+'</p>'+
+    (x.state==='ready'?'<span class="tag">✓ Работает</span>':x.state?'<span class="tag">Стройка до '+new Date(x.state*300000).toLocaleTimeString('ru')+'</span>':
+     '<p>'+x.crew.map(k=>(x.missing.includes(k)?'○ ':'✓ ')+a.paths[k].name).join(' · ')+'</p><p>'+x.stock.map((n,k)=>n?dName(k)+' × '+n:'').filter(Boolean).join(' · ')+'</p><p>'+x.cycles*5+' мин · '+x.cost+' ₭</p>'+(f?.owner===p.code?'<button data-work41="'+i+'">Построить</button>':'Только директор')))).join('')+'</div>';
+   function dName(k){return data.items[k]}
+  }
+
+  if(page40===3)h+=panel('REBORN · '+(b.title||'Ученик'),'<p>Уровень '+b.level+' · '+a.xp+' XP · '+a.coins+' пепла · серия '+b.streak+'</p><p>Серия от 3 дней даёт дополнительную энергию за выпуск. Карты ('+b.cards+') дают +1 ₭ за доставку при наличии хотя бы одной.</p><p>Достижения · '+b.awards+' → по 1 кварцу. Победы над боссами REBORN · '+b.wins+' → по 1 схеме.</p><p>Единый кошелёк · '+p.cash+' ₭</p>')+button('Профессии и лицензии','tab:10');
   if(page40===3)h+=panel('Развитие персонажа','<p>Каждые 3 уровня REBORN дают директору +1 место в трюме каждого флота, максимум +5. Сейчас +'+Math.min(5,Math.floor(b.level/3))+'.</p><button id="bag40">Магазин и инвентарь REBORN</button><div id="items40"></div>');
   content.innerHTML=h+'</div>';
   if($('bag40')){
@@ -125,7 +133,9 @@ export function expedition(api){
     waiting=true;
     try{
      const shop=await api.reborn.shop40(code);
-     a.coins=shop.coins;
+     a.coins=p.cash=shop.coins;
+     $('orbTitle').textContent=titles[zone]+' · '+p.cash+' пепла';
+     if(code){reborn40();status.textContent='Покупка сохранена · остаток '+p.cash;return}
      bag.innerHTML='<h3>Пепел · '+shop.coins+'</h3>'+shop.items.map((x,i)=>'<p>'+esc(x.title)+' · в наличии '+x.quantity+'</p><p>'+esc(x.description)+'</p><button data-buy40="'+i+'">Купить за '+x.price+' пепла</button>').join('');
      bag.querySelectorAll('[data-buy40]').forEach(btn=>btn.onclick=()=>{
       const x=shop.items[+btn.dataset.buy40];
@@ -152,10 +162,11 @@ export function expedition(api){
     await send();content.scrollTop=0
    }catch(err){status.textContent=err.message}finally{pending40=false}
   };
-  if($('relay40'))$('relay40').onclick=async e=>{
+  content.querySelectorAll('[data-work41]').forEach(btn=>btn.onclick=async e=>{
+   const i=+btn.dataset.work41;
    if(!e.target.dataset.ok){e.target.dataset.ok=1;e.target.textContent='Подтвердить списание из казны';return}
-   try{await post('relay','build',{amount:250+80*a.missing.length})}catch(err){status.textContent=err.message}
-  }
+   try{await post('relay','build',{target:i,amount:a.projects[i].cost})}catch(err){status.textContent=err.message}
+  })
  }
 
 

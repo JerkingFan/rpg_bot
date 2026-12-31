@@ -706,7 +706,7 @@
     cityFrame = document.createElement("iframe");
     cityFrame.title = "Неоново";
     cityFrame.allow = "fullscreen; autoplay";
-    cityFrame.src = "/city.html?v=40";
+    cityFrame.src = "/city.html?v=41";
     host.append(cityFrame);
     document.getElementById("app").inert = true;
     document.body.append(host);
@@ -769,8 +769,8 @@
   window.rebornCity = {
     shop40:code=>code?api('/api/shop/buy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})}):api('/api/shop'),
     tasks40:async()=> (await api('/api/tasks')).tasks.filter(t=>t.status==='pending'),
-    async submit40(id,answer,seconds){
-      const r=await api('/api/tasks/'+id+'/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({answer,seconds:Math.min(7200,Math.floor(seconds))})});
+    async submit40(id,answer,seconds,round_token){
+      const r=await api('/api/tasks/'+id+'/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({answer,round_token,seconds:Math.min(7200,Math.floor(seconds))})});
       try{
         const me=await api('/api/me');state.me=me;
         const el=document.querySelector('.city-nav span');
