@@ -1898,7 +1898,7 @@ async def paths_put(body: PathIn):
                 raise HTTPException(404,"Правило уже удалено")
             await db.delete(row)
         else:
-            if body.kind not in ("rule","group","event") or (body.kind=="group" and not body.student):
+            if body.kind not in ("rule","group","event","season") or (body.kind=="group" and not body.student):
                 raise HTTPException(400,"Выбери ученика")
             if body.student:
                 u=await db.get(User,body.student)
@@ -1909,7 +1909,11 @@ async def paths_put(body: PathIn):
                 if ids!=set(body.topics):
                     raise HTTPException(400,"Тема не найдена")
             label=body.group.strip() if not body.student or body.kind=="group" else ""
-            if body.kind=="event":
+            if body.kind=="season":
+                if not body.title.strip() or body.student or label:
+                    raise HTTPException(400,"Укажи название общего сезона")
+                await db.execute(update(CityPath).where(CityPath.kind=="season",CityPath.until>int(time.time())//300).values(until=int(time.time())//300))
+            elif body.kind=="event":
                 if not body.topics or not body.title.strip():
                     raise HTTPException(400,"Укажи название и темы события")
             else:

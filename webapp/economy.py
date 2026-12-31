@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from database.base import async_session
 from database.models import CityEconomy
 from webapp.deps import current_user_id, require_user
-from webapp import federation, pathways, academy, civic, parcels, freight, robots, shares, frontier, armada
+from webapp import campus, federation, pathways, academy, civic, parcels, freight, robots, shares, frontier, armada
 
 router = APIRouter(prefix="/api/city")
 PERIOD = 300
@@ -32,9 +32,10 @@ PUBLIC = (NPC, PORT)
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight", "robot", "shares", "frontier","armada","career","relay","pulse","gear"] = "view"
+    op: Literal["view", "report", "buy", "sell", "cancel", "plan", "upgrade", "project", "auto", "stop", "civic", "manifest", "freight", "robot", "shares", "frontier","armada","career","relay","pulse","gear","campus"] = "view"
     program: str = Field(default="", max_length=1800)
     verb: str = Field(default="", max_length=16)
+    response: str = Field(default="",max_length=256)
     title: str = Field(default="", max_length=24)
     target: int = Field(default=0, ge=0, le=99999999)
     amount: int = Field(default=1, ge=1, le=1000000)
@@ -180,6 +181,7 @@ def produce(p, tick=0):
             p["cursor"] = (p["cursor"]+1) % len(plan)
             amount, recipe = RECIPES[i]
             tech=p.get("tech",[])
+            if i in (0,2) and i in p.get("campus_tech",[]): amount+=1
             if i<3 and i+2 in tech:
                 amount+=1
             if i==0:
@@ -227,6 +229,7 @@ def advance(w, target):
                 refund(w, o)
                 note(w, o["uid"], f"Срок заявки №{o['id']} истёк, резерв возвращён")
         for uid, p in w["accounts"].items():
+            if uid not in PUBLIC: campus.bonuses(w,p)
             if uid not in PUBLIC and not p.get("robot",{}).get("on"):
                 produce(p,w["tick"])
         robots.tick(w,note,produce)
@@ -366,6 +369,11 @@ async def transact(user=None, command=None):
                 note(w, uid, "Открыт промышленный счёт · +500 ₭")
             migration = "code" not in w["accounts"][uid]
             civic.register(w,uid)
+            if command.op=="campus":
+                result=await campus.play(db,pupil,w,command)
+                federation.flush(w,users)
+                row.payload=json.dumps(w,ensure_ascii=False)
+                return result
             if command.op=="pulse":
                 p=w["accounts"][uid]
                 federation.flush(w,users)
@@ -419,7 +427,7 @@ async def run(user=None, command=None):
             # Concurrent initial creation: retry once against the committed row.
             result = await transact(user, command)
         if result is not None:
-            if command and command.op=="pulse":
+            if command and command.op in ("pulse","campus"):
                 return result
             from webapp.city import publish_plots, players
             if user in players and "freight" in result:

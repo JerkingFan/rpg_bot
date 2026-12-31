@@ -125,6 +125,7 @@ def settle(w,key,uid,stops,note):
     bonus=(3 if active(p,0) else 0) if key==uid else (5 if p.get("credits",0)>=10 else 0)
     skills=p.get("tech",[])
     bonus+=int(0 in skills)+(2*int(7 in skills) if key==uid else 3*int(8 in skills))
+    if 1 in p.get("campus_tech",[]): bonus+=2
     bonus+=int(p.get("perks",{}).get("cards",0)>0)
     p["cash"] += job["fee"]+bonus
     if key != uid:

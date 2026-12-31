@@ -1,0 +1,17 @@
+#cityUI #university50{position:absolute;pointer-events:auto;z-index:16;right:12px;top:calc(20% + 45px);background:#16233af2;border:1px solid #ffc98199;color:#ffdea3;padding:9px;font:700 13px system-ui}
+#orbitOpen[hidden]~#university50{display:none!important}
+#study50{box-sizing:border-box;width:min(94vw,730px);max-height:92dvh;background:radial-gradient(ellipse at top left,#1a4553,#101831 62%);border:1px solid #79eada66;border-radius:20px;color:#edfbff;padding:0;box-shadow:0 20px 70px #0009;font:500 15px/1.45 system-ui;text-align:left;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#study50::backdrop{background:#02071db8}
+#study50 button,#study50 input{font:650 14px system-ui;cursor:pointer;background:#243854;color:#e3f6ff;padding:11px 13px;border:1px solid #b2ecff30;border-radius:11px;touch-action:manipulation}
+#study50 button:is(:hover,[aria-pressed=true],[data-act50]),#solve50 button{background:#82f6d2;color:#132634}
+#study50 .top50,#study50 .tabs50,#solve50{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#study50 .top50{padding:10px 16px;justify-content:space-between;color:#ffe4ae;letter-spacing:2px;position:sticky;top:0;background:#11203a}
+#study50 .tabs50{padding:8px 16px}
+#study50 .body50{padding:10px 18px 22px;overflow-wrap:anywhere;white-space:pre-line}
+#study50 .tile50{margin-top:12px;padding:14px;border:1px solid #d5faff24;background:#080e224d;border-radius:14px}
+#study50 h3{margin:10px 0;font:700 19px/1.35 system-ui}
+#study50 .teacher50{color:#8edbcc}
+#study50 progress{display:block;width:100%;height:8px;margin:6px 0;accent-color:#58dabc}
+#study50 input{min-width:80px;flex:1;user-select:text;-webkit-user-select:text;font-size:16px;cursor:text}
+#study50 details{margin:10px 0;color:#ffdda0;cursor:pointer}
+@media(max-height:500px){#cityUI #university50{top:calc(17% + 36px);font-size:11px;padding:7px}#study50 button{padding:7px;font-size:12px}#study50 .top50{padding:5px 14px}#study50 .body50{padding-top:0}}

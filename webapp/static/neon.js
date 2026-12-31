@@ -1,4 +1,4 @@
-import {chanceRoom} from './chance.js?v=42';
+import {chanceRoom} from './chance.js?v=50';
 import {buildCity} from './districts.js?v=30';
 
 // q — условие. answer — правильное число или массив допустимых ответов.
@@ -442,7 +442,16 @@ float curtain=exp(-abs(h-bend)*14.)*(.57+.26*sin(22.*n+uTime*.42)+.17*cos(39.*n-
 dusk+=mix(vec3(.015,.13,.16),vec3(.11,.014,.21),.5+.5*sin(n))*curtain;
 dusk+=vec3(.025,.065,.17)*exp(-d*6.);
 c+=vec3(.2,.14,.12)*exp(-abs(h-.16-.04*sin(n*4.))*36.);
+vec2 uv50=p.xz/(h+.12);
+float mist=.0;
+for(int j=0;j<4;j++){
+ mist+=sin(uv50.x+sin(uv50.y+uTime*.035))*cos(uv50.y)*.45/float(j+1);
+ uv50=mat2(1.7,-1.2,1.2,1.7)*uv50+uTime*.013;
+}
+c=mix(c,vec3(1.,.86,.78),smoothstep(.14,.55,mist)*.67);
+dusk+=vec3(.02,.36,.33)*smoothstep(.02,.58,mist)*smoothstep(.04,.44,h);
 gl_FragColor=vec4(mix(c,dusk,night),1.);
+
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`}));
@@ -595,8 +604,9 @@ for(let s of [-1,1])for(let x of [6.9,7.36])B(x===6.9?cream:aqua,x*s,.013,12,.19
 for(let r of [3.5,4,5.6])ring(D,r===4?cream:aqua,0,.026,10,r,.049);
 for(let i=0;i<8;i++){let g=group(D,0,.01,10);g.rotation.y=i*pi/4;box(g,cream,0,0,4.87,.17,.028,1)}
 // Уличная сетка
+const streetSurface=wetStreet();
 for(let dir=0;dir<2;dir++)for(let n of [-72,-34,34,72]){
-let g=group(D);g.rotation.y=dir*pi/2;box(g,asphalt,n,.005,0,9,.044,158);for(let s of [-1,1]){box(g,cream,n+s*4.29,.033,0,.12,.02,158);box(g,slate,n+s*4.6,.049,0,.36,.1,158)}
+let g=group(D);g.rotation.y=dir*pi/2;box(g,streetSurface,n,.005,0,9,.044,158);for(let s of [-1,1]){box(g,cream,n+s*4.29,.033,0,.12,.02,158);box(g,slate,n+s*4.6,.049,0,.36,.1,158)}
 for(let j=-76;j<78;j+=4)box(g,lemon,n,.04,j,.108,.02,2);
 for(let i of [-65,-42,-26,0,26,42,65])for(let j=-4;j<=4;j++)box(g,cream,n+j*.91,.06,i,.51,.025,2.47);
 }
@@ -679,9 +689,9 @@ function lobby(custom=false){
 function backTown(){cleanupTeam();$('#again').onclick=start;wear(record.equip);main.querySelectorAll('u').forEach(el=>el.remove());if(mode!=='arena')return;for(let a of [...items,...bits])a.o.removeFromParent();items.length=bits.length=0;$('#hud').classList.remove('paused');$('article').hidden=true;$('#pop').textContent='';legs.forEach(l=>l.rotation.x=0);home()}
 $('#returnCity').onclick=backTown;$('#outfit').onclick=()=>lobby(true);
 function visit(i){if(mode!=="city"||!chart.hidden)return;if(inside){if(near===99)openDesk();return}
-if(i>=8){release();if(cityLots[i-8]?.kind<0||cityLots[i-8]?.building)return openLand(i-8);emit({type:'move',place:'city',x:pos.x,y:pos.y,z:pos.z,a:hero.rotation.y,color:P.hood,hat:P.cap});emit({type:'site',target:i-8});return}
+if(i===5050)return enterUniversity();if(i>=8){release();if(cityLots[i-8]?.kind<0||cityLots[i-8]?.building)return openLand(i-8);emit({type:'move',place:'city',x:pos.x,y:pos.y,z:pos.z,a:hero.rotation.y,color:P.hood,hat:P.cap});emit({type:'site',target:i-8});return}
 if(i>=6)return activity(i);if(i>2)return cityEvent(i);if(i===0)lobby();else if(i===1)shop();else if(i===2)factory()}
-$('#call').onclick=()=>mode==='club'?sit35(seat):visit(near);
+$('#call').onclick=()=>mode==='club'?openSeat50(seat):visit(near);
 function route(i){focus=i;closeChart();trail()}
 function trail(){let el=$('#trail');el.innerHTML='<strong>Маршрут</strong><span>Победы '+record.wins+'　•　Задачи '+record.won.length+'/5</span>';for(let i of race>=0?[]:focus<0?[0,1,2,6,7]:[focus]){let b=document.createElement('button');b.innerHTML='<em style="color:'+places[i][3]+'">◆</em> '+places[i][0]+' <output style="float:right"></output>';b.dataset.point=i;b.onclick=()=>route(focus===i?-1:i);el.append(b)}if(race>=0){let b=document.createElement('button');b.textContent='Завершить забег';b.onclick=()=>{race=-1;trail()};el.append(b)}if(focus>=0)el.insertAdjacentHTML('beforeend','<span>Нажми ещё раз для отмены</span>')}
 // Street navigation. Build a clearance grid once per change of building footprints.
@@ -845,7 +855,7 @@ window.addEventListener('keydown',e=>{if(!chart.hidden&&document.activeElement==
  if(e.key==='Enter')$('#dest button')?.click()
 }},true);
 
-function townFrame(dt){skyline(clock,fidelity,cam);
+function townFrame(dt){skyline(clock,fidelity,cam);metropolis.frame(clock,fidelity,pos,record.night);
 cityTime+=dt;let u=cityTime;wheel.rotation.z=u*.16;rotors.forEach((g,i)=>g.rotation.z=-wheel.rotation.z-i*pi/7);
 traffic.forEach((g,i)=>{let v=(i*41+u*(8+i%4))%156-78,s=i%2?1:-1,r=(i%4<2?34:-34)+s*2.08;g.position.set(i<10?r:v*s,0,i<10?v*s:r);const distance=g.position.distanceToSquared(cam.position);g.visible=distance>13&&distance<[1800,3900,10500][fidelity];g.rotation.y=(i<10?0:pi/2)+(s<0?pi:0)});
 people.forEach(({g,feet},i)=>{g.visible=g.position.distanceToSquared(cam.position)<[870,2150,7500][fidelity];let v=S(u*.115+i*2.3),s=i%2?1:-1;g.position.set(i<8?s*(8+i*.16):24*v,0,i<8?13+v*12:i*2.6+7);g.rotation.y=(i<8?0:pi/2)+(C(u*.115+i*2.3)<0?pi:0);feet[0].rotation.x=.42*S(u*7+i);feet[1].rotation.x=-feet[0].rotation.x});
@@ -861,10 +871,11 @@ hero.visible=!riding&&len>1.3;cam.position.copy(pivot).addScaledVector(back,len)
 gems.forEach((g,i)=>{if(!g.visible)return;g.scale.setScalar(clamp((g.position.distanceTo(cam.position)-2)*.45,0,1));g.rotation.y=u*2.5+i;g.position.y=1+.14*S(u*3+i);if(g.position.distanceTo(pos)<1.86){g.visible=false;record.gems.push(i);cashIn(25);notify('+25 ◆');chirp()}});
 near=-1;gates.forEach((g,i)=>{g.position.y=1.62+.25*S(u*2.8);g.rotation.y=u*1.66;if(Math.hypot(pos.x-g.position.x,pos.z-g.position.z)<4.5)near=i});
 $('#call').hidden=near<0||!chart.hidden;if(near>=0)$('#call').textContent='E　 Войти • '+places[near][0];
-$('#zoneLabel').textContent=pos.z>56?'НАБЕРЕЖНАЯ':pos.x<-38&&pos.z<-38?'ПАРК':Math.max(Math.abs(pos.x),Math.abs(pos.z))<30?'ЦЕНТРАЛЬНАЯ ПЛОЩАДЬ':'ГОРОДСКИЕ КВАРТАЛЫ';
+$('#zoneLabel').textContent=pos.z>38&&pos.z<56&&Math.abs(pos.x)<14?'УНИВЕРСИТЕТ':pos.z>56?'НАБЕРЕЖНАЯ':pos.x<-38&&pos.z<-38?'ПАРК':Math.max(Math.abs(pos.x),Math.abs(pos.z))<30?'ЦЕНТРАЛЬНАЯ ПЛОЩАДЬ':'ГОРОДСКИЕ КВАРТАЛЫ';
 for(let b of document.querySelectorAll('[data-point]')){let [,x,z]=places[b.dataset.point];b.querySelector('output').textContent=Math.round(Math.hypot(pos.x-x,pos.z-z))+' м'}
 navigation(u);
-events(dt);living(dt);transit.follow(hero);if(cityTime>=radarTime){mapDraw(false);radarTime=cityTime+.065;if(!chart.hidden)mapDraw(true)}}
+events(dt);living(dt);transit.follow(hero);
+if(!riding&&chart.hidden&&[ [5,20],[0,41] ].some(([x,z])=>Math.hypot(pos.x-x,pos.z-z)<2.65)){near=5050;$('#call').hidden=false;$('#call').textContent='E　 Университет'}if(cityTime>=radarTime){mapDraw(false);radarTime=cityTime+.065;if(!chart.hidden)mapDraw(true)}}
 
 
 // Магазин
@@ -887,7 +898,7 @@ for(let i=-3;i<=3;i++){let g=group(walls,i*4.8,0,-5.7);for(let j=0;j<2;j++){let 
 inst(walls);cyl(pedestal,steel,0,.09,0,3.8,.18,3.8);ring(pedestal,mint,0,.19,0,1.71,.033);ring(pedestal,gold,0,1.64,-1.41,1.96,.044).rotation.x=0;
 function indoor(name){leave();mode=name;ui.classList.add('indoor');rooms.hidden=false;museum.visible=musicHall.visible=false;pedestal.visible=name==='shop';lab.visible=!pedestal.visible;enterScene(roomScene);rooms.scrollTop=0}
 function shop(){indoor('shop');syncWardrobe41();chosen=record.equip;roomScene.add(hero);hero.visible=true;pos.set(0,.19,0);legs.forEach(l=>l.rotation.x=0);roomSpin=-.29;showShop()}
-function exitRoom(){if(mode==='club'||mode==='chance'){ui.classList.remove('clubWalk');tilt=clubTilt;$('#call').hidden=true}if(mode==="chance")rooms.replaceChildren();wear(record.equip);home()}
+function exitRoom(){if(atUni){atUni=false;ui.classList.remove('uni50');$('#clubNav span').textContent='ШАНС　/　Подойди к столу';$('#clubList').textContent='Столы'}if(mode==='club'||mode==='chance'){ui.classList.remove('clubWalk');tilt=clubTilt;$('#call').hidden=true}if(mode==="chance")rooms.replaceChildren();wear(record.equip);home()}
 let balance41=null;
 async function syncWardrobe41(){
  try{
@@ -1083,7 +1094,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouch(
 
 const arenaKey=onkeydown,arenaMove=onmousemove,arenaDown=canvas.onpointerdown;
 onkeydown=e=>{
-if(mode==='club'){if(e.code==='Escape')exitRoom();else if(e.code==='KeyE'&&seat>=0&&!e.repeat)sit35(seat);else keys[e.code]=1;return}
+if(document.getElementById('study50')?.open)return;
+if(mode==='club'){if(e.code==='Escape')exitRoom();else if(e.code==='KeyE'&&seat>=0&&!e.repeat)openSeat50(seat);else keys[e.code]=1;return}
 if(mode==='arena'){if(coop&&squadBattle?.pause&&e.code!=='Escape')return;if(e.code==='Escape'&&(!q||coop))backTown();else arenaKey(e);return}
 if(e.code==='Escape'){if(inside){emit({type:'outside'});return}if(riding)return cityEvent(5);if(mode!=='city')exitRoom();else if(!chart.hidden)closeChart();else release();return}
 if(mode==='music'&&!e.repeat&&/^Digit[1-4]$/.test(e.code))tap(+e.code.slice(-1)-1);if(mode!=='city')return;
@@ -1232,7 +1244,7 @@ function backStreet(){
  inside.model.sun.shadow.dispose();clearModel(inside.world);
  inside=null;ui.classList.remove('walking');home();spaceControls()
 }
-function blocked(x,z){return (mode==='club'?clubObstacles:inside.obstacles).some(([a,b,c,d])=>x>a-.34&&x<c+.34&&z>b-.34&&z<d+.34)}
+function blocked(x,z){return (mode==='club'?(atUni?campus50.obstacles:clubObstacles):inside.obstacles).some(([a,b,c,d])=>x>a-.34&&x<c+.34&&z>b-.34&&z<d+.34)}
 function indoorsFrame(dt){
  const forward=new V(-S(az),0,-C(az)),side=new V(C(az),0,-S(az)),move=walkVector(forward,side);
  if(keys.Space&&pos.y===0)vy=6;vy-=22*dt;pos.y=Math.max(0,pos.y+vy*dt);
@@ -1544,8 +1556,8 @@ function sit35(i){
  enterScene(roomScene);experiment=0;spinResult=null;disk.rotation.y=spinEnd=0;
  if(i<0)hall34();else if(i<4)chanceLab.open(i);else hall34(i)
 }
-$('#clubBack').onclick=exitRoom;$('#clubList').onclick=()=>sit35(-1);
-function clubPrompt(){
+$('#clubBack').onclick=exitRoom;$('#clubList').onclick=()=>atUni?campusMenu(0):sit35(-1);
+function clubPrompt(){if(atUni){seat=campus50.nearest(pos,clock);$('#call').hidden=seat<0;$('#call').textContent=seat<0?'':'E　'+campus50.labels[seat];return}
  let distance=3.15;seat=-1;
  spots35.forEach(([x,z],i)=>{const d=Math.hypot(pos.x-x,pos.z-z);if(d<distance){seat=i;distance=d}});
  $('#call').hidden=seat<0;$('#call').textContent=seat<0?'':'E　Играть · '+tables35[seat]
@@ -2162,7 +2174,7 @@ else if(o.kind===0||o.kind===8){
   const scroll=sub('.exBody')?.scrollTop||0;
   panel.dataset.view=tab;
   if(tab===11&&msg==='Данные обновлены')msg='';
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>4.2</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>5.0</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+button('tab:11','Обзор',tab===11?'primary':'')+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
    '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment,overview][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
@@ -2268,8 +2280,25 @@ else if(o.kind===0||o.kind===8){
 })();
 
 const skyline=panorama({city,group,box,orb,inst,glow});
+import {wetStreet,createCity50,createCampus50,study50} from './campus.js?v=50';
+const kit50={city,box,orb,group,cyl,ring,glow,inst,board,block};
+const metropolis=createCity50(kit50);
+let campus50,atUni=false;
+$('#orbitOpen').insertAdjacentHTML('afterend','<button id="university50">✧ Университет</button>');
+$('#university50').onclick=enterUniversity;
+function enterUniversity(){
+ if(mode!=='city'||inside||riding||transit.flying()||race>=0)return;
+ leave();clubTilt=tilt;az=0;tilt=.32;pos=hero.position;pos.set(7.5,0,10.8);hero.rotation.y=pi;vy=0;
+ mode='club';seat=-1;near=-1;spinResult=null;
+ ui.classList.remove('indoor');ui.classList.add('clubWalk','uni50');rooms.replaceChildren();rooms.hidden=true;
+ atUni=true;campus50??=createCampus50(kit50);campus50.world.add(hero);hero.visible=true;weapon.visible=false;enterScene(campus50.world);bloom.strength=.24;
+ $('#clubNav span').textContent='';$('#clubList').textContent='Кафедры'
+}
+function openSeat50(i){if(atUni)campusMenu(Math.max(0,i));else sit35(i)}
+function campusMenu(i){release();study50(i,reborn,release)}
+
 const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
-import {expedition} from './orbit.js?v=42';
+import {expedition} from './orbit.js?v=50';
 const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
  hero:()=>hero,net:v=>reborn.economy(v),lesson:v=>reborn.lesson(v),reborn,
  available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),
@@ -2309,4 +2338,4 @@ for(let i=bits.length-1;i>=0;i--){let a=bits[i];a.o.position.addScaledVector(a.v
 composer.render();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 
-setInterval(()=>{if(!document.hidden&&login.hidden)reborn.economy({op:'pulse',role:q||document.getElementById('homework40')||document.getElementById('answer36')?0:mode==='city'?1:2}).catch(()=>{})},60000);
+setInterval(()=>{if(!document.hidden&&login.hidden)reborn.economy({op:'pulse',role:q||document.getElementById('study50')?.open||document.getElementById('homework40')||document.getElementById('answer36')?0:mode==='city'?1:2}).catch(()=>{})},60000);
