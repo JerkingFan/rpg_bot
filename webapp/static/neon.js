@@ -1,4 +1,4 @@
-import {chanceRoom} from './chance.js?v=41';
+import {chanceRoom} from './chance.js?v=42';
 import {buildCity} from './districts.js?v=30';
 
 // q — условие. answer — правильное число или массив допустимых ответов.
@@ -288,7 +288,7 @@ if(q.token){
   catch(e){if(current===q){current.busy=false;$('#hint').textContent=e.message+' · обнови раунд';current.retry=current.reload}return}
   if(current!==q||!playing)return
  }
- if(coop){emit({type:'answer',v,token:q.token,round:currentQuiz});$('#hint').textContent='Проверяем…';setTimeout(()=>{if(q===current){q.busy=false;$('#hint').textContent='Нет подтверждения. Повтори отправку'}},4000);return}
+ if(coop){if(!q.assignment)emit({type:'answer',v,token:q.token,round:currentQuiz});$('#hint').textContent='Проверяем…';setTimeout(()=>{if(q===current){q.busy=false;$('#hint').textContent='Нет подтверждения. Повтори отправку'}},4000);return}
  if(q.assignment){
   try{const r=await reborn.submit40(q.assignment,v,(Date.now()-q.started)/1000);ok=r.status==='correct'}
   catch(err){current.busy=false;$('#hint').textContent=err.message;return}
@@ -1128,7 +1128,7 @@ async function syncCity(){
   failures=0;
   for(let m of result)receive(m);
  }catch(e){
-  if(e.status===409||e.status===401||++failures>=3||q||joinPending)stopCity(e.message||"Нет связи с сервером");
+  if(e.status===409||e.status===401||++failures>=(q&&coop?8:3)||joinPending)stopCity(e.message||"Нет связи с сервером");
  }finally{busySync=false}
 }
 async function connect(){
@@ -1286,6 +1286,7 @@ if(a.type===1||a.type===3)return target(new V(a.x,0,a.z),a.type===1?5:3.7);
 let g=group(scene,a.sx,.09,a.sz),length=Math.hypot(a.x-a.sx,a.z-a.sz);g.rotation.y=Math.atan2(a.x-a.sx,a.z-a.sz);box(g,red,0,0,length/2,a.type===2?6:1,.03,length);return g});
 for(let h of b.hazards){let o=spawn(h.id,()=>h.r?ring(scene,pink,h.x,.16,h.z,1,.026):box(scene,eyes,h.x,1.53,h.z,.56,1.39,.56));if(h.r)o.scale.setScalar(h.r);else{o.position.set(h.x,1.53,h.z);o.rotation.z=b.time*9}}
 for(let [id,o] of netObjects)if(!ids.has(id)){o.removeFromParent();o.traverse(m=>{if(m.geometry?.type==='TorusGeometry')m.geometry.dispose()});netObjects.delete(id)}}
+let received41=0,raid41=null;
 function receive(m){
  if(m.type==='plots'){syncLand(m.plots);return}
  if(m.type==='inside'){goInside(m);return}
@@ -1296,8 +1297,11 @@ if(m.type==='kick'){backStreet();secret='';if(coop)backTown();login.hidden=false
 if(m.type==='notice'){joinPending=false;tell(m.text);return}
 if(m.type==='chat'){chatLine(m);return}
 if(m.type==='enter'){
-if(!joinPending){emit({type:'leave'});return}joinPending=false;coop=true;finished=false;currentQuiz=0;oldPrefs={...P};Object.assign(P,m.cfg);makeArena();makeBoss();bp=boss.position;start();pos.set(m.x,0,m.z);yaw=Math.atan2(m.x,m.z+6);due=Infinity;$('#again').textContent='ВЕРНУТЬСЯ В ГОРОД';return}
-if(m.type==='answered'&&coop){q=null;field.blur();$('article').hidden=true;$('#hud').classList.remove('paused');if(m.skip)return;effects[m.buff]=m.until;if(m.ok)good++;else bad++;msg((m.ok?'Верно! ':'Ошибка! ')+labels[m.buff],2);tone(m.ok?420:190,m.ok?940:42,.22,.11);return}
+if(!joinPending){emit({type:'leave'});return}joinPending=false;coop=true;finished=false;received41=0;raid41=m.id;currentQuiz=0;oldPrefs={...P};Object.assign(P,m.cfg);makeArena();makeBoss();bp=boss.position;start();pos.set(m.x,0,m.z);yaw=Math.atan2(m.x,m.z+6);due=Infinity;$('#again').textContent='ВЕРНУТЬСЯ В ГОРОД';return}
+if(m.type==='answered'&&coop){
+ if(m.raid!==raid41||m.round<=received41||m.round<currentQuiz)return;
+ received41=currentQuiz=m.round;
+ q=null;field.blur();$('article').hidden=true;$('#hud').classList.remove('paused');if(m.skip)return;effects[m.buff]=m.until;if(m.ok)good++;else bad++;msg((m.ok?'Верно! ':'Ошибка! ')+labels[m.buff],2);tone(m.ok?420:190,m.ok?940:42,.22,.11);return}
 if(m.type==='finish'&&coop){finished=true;$('#waiting').hidden=$('article').hidden=true;$('#hud').classList.remove('paused');q=null;score=m.points;good=m.good;hp=m.win?0:Math.max(hp,1);life=m.win?Math.max(life,1):0;held=false;update(0);$('#squad').hidden=true;cleanupTeam();$('#again').textContent='ВЕРНУТЬСЯ В ГОРОД';$('#again').onclick=()=>{backTown();$('#again').onclick=start};boss.visible=!m.win;return}
 if(m.type==='laser'&&coop&&m.who!==myId){let p=remotes.get(m.who);if(!p)return;let v=new V(...m.at),w=p.g.position.clone().setY(1.43);let beam=box(scene,mint,...w.clone().lerp(v,.5).toArray(),.027,.027,v.distanceTo(w));beam.lookAt(v);bits.push({o:beam,v:new V,ttl:.088});burst(v,3);return}
 if(m.type!=='world')return;
@@ -1305,12 +1309,13 @@ offers=m.invites||[];
  if(inside&&inside.key!==m.room)backStreet();
  roster=m.roster;raid=m.raid;orbit.peers(roster,myId);avatars();$('#online').textContent='● '+roster.length+' в сети';$('#roster').textContent=roster.map(p=>p.name+(p.team?' ⚔':'')).join(' • ');
 $('#teamBtn').textContent=raid?'В бой · '+raid.n:'Отряд';$('#joinTeam').textContent=raid?'Войти в бой • '+names[raid.kind]+' ('+raid.n+')':'Создать общий бой';
-let b=m.b;if(!coop||!b)return;squadBattle=b;let me=roster.find(p=>p.id===myId);if(!me)return;
+let b=m.b;if(!coop||!b)return;if(m.receipt&&m.receipt.raid===b.id&&m.receipt.round>received41)receive(m.receipt);squadBattle=b;let me=roster.find(p=>p.id===myId);if(!me)return;
 if(me.life<life){shake=.25;immune=t+.76;tone(120,25,.32,.16,'triangle')}life=me.life;hp=b.hp;maxHP=b.max;t=b.time;
 teamObjects(b);let team=roster.filter(p=>p.team);$('#squad').innerText=team.map(p=>p.name+'　'+p.life+' ♥').join('\n');
 if(b.pause&&me.life&&!me.done&&currentQuiz!==b.round){toggleChat(false);currentQuiz=b.round;qi=b.round-1;due=0;quiz()}
 
-let waiting=b.pause&&!q;$('#waiting').hidden=!waiting;if(waiting){release();$('#waiting p').textContent='Решают задание: '+team.filter(p=>p.life&&!p.done).map(p=>p.name).join(', ')}
+let waiting=b.pause&&!q;$('#waiting').hidden=!waiting;if(waiting){release();const live=team.filter(p=>p.life),left=live.filter(p=>!p.done);
+ $('#waiting p').textContent='Раунд '+b.round+' · готовы '+(live.length-left.length)+' из '+live.length+' · решают '+left.map(p=>p.name).join(', ')}
 if(!life&&!b.pause)msg('Наблюдение • отряд продолжает бой',1)}
 if(multiplayer){
 login.hidden=false;$('#joinTeam').hidden=false;connect();
@@ -2157,7 +2162,7 @@ else if(o.kind===0||o.kind===8){
   const scroll=sub('.exBody')?.scrollTop||0;
   panel.dataset.view=tab;
   if(tab===11&&msg==='Данные обновлены')msg='';
-  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>4.1</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
+  panel.innerHTML='<div class="exHead"><strong>НЕОНОВО <em>4.2</em></strong><span id="exTimer"></span><strong>'+(data?num(data.me.cash)+' ₭':'')+'</strong>'+button('view','↻')+button('close','Закрыть')+'</div>'+
    (data?'<div class="exTabs">'+button('tab:11','Обзор',tab===11?'primary':'')+(inside?.site>=0?[...tabs,'Заказы']:tabs).map((t,i)=>button('tab:'+i,t,i===tab?'primary':'')).join('')+'</div>':'')+
    '<div id="exMsg" role="status"></div><div class="exBody">'+(data?[market,factoryView,storage,cityView,journal,company,estate,bank,apartment,counter,apartment,overview][tab]():'Загрузка рынка…')+'</div>';
   if(data&&tab===0){
@@ -2264,7 +2269,7 @@ else if(o.kind===0||o.kind===8){
 
 const skyline=panorama({city,group,box,orb,inst,glow});
 const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
-import {expedition} from './orbit.js?v=41';
+import {expedition} from './orbit.js?v=42';
 const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
  hero:()=>hero,net:v=>reborn.economy(v),lesson:v=>reborn.lesson(v),reborn,
  available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),

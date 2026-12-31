@@ -199,6 +199,8 @@ def enter(p, cfg):
         b["hp"] += amount
         b["max"] += amount
         b["count"] += 1
+    p.pop("receipt",None)
+    p.pop("team_card",None)
     p.update(team=True, life=100, immune=b["time"]+1, done=not b["pause"],
              buff=-1, until=0, fireAt=0, good=0, bad=0, score=0, place="boss",
              x=(n % 5-2)*2, y=0, z=12+n//5)
@@ -358,7 +360,7 @@ def action(p, m, now):
                 return
             if card.get("empty"):
                 p["done"] = True
-                p["queue"].append(dict(type="answered", skip=True))
+                receipt(p,b,skip=True)
                 check()
                 return
             if card.get("token"):
@@ -371,7 +373,7 @@ def action(p, m, now):
                     ok=card["submitted"]
                 else:
                     ok = grade(card, m.get("v"))
-                if ok:
+                if ok and not card.get("assignment"):
                     p["earned_card"] = card
             else:
                 expected = ANSWERS[(b["round"]-1)%len(ANSWERS)]
@@ -390,12 +392,30 @@ def action(p, m, now):
                 b["hp"]=min(b["max"],b["hp"]+round(b["max"]*.15))
             if ok:
                 p["score"]+=670
-            p["queue"].append(dict(type="answered",ok=ok,buff=buff,until=p["until"]))
+            receipt(p,b,ok=ok,buff=buff,until=p["until"],homework=bool(card.get("assignment")))
             check()
+
+
+def receipt(p,b,**result):
+    p["receipt"]=dict(type="answered",raid=b["id"],round=b["round"],**result)
+    p["queue"].append(p["receipt"])
+
+
+def settle_round(now):
+    # Any teammate's heartbeat can resume combat after the homework commit.
+    b=battle
+    if not b or not b["pause"]:
+        return
+    for p in alive():
+        card=p.get("team_card",{})
+        if (not p["done"] and card.get("key")== (b["id"],b["round"])
+                and card.get("assignment") and "submitted" in card):
+            action(p,dict(type="answer",round=b["round"],token=card["token"]),now)
 
 
 def advance(now):
     global last_tick
+    settle_round(now)
     for uid, p in list(players.items()):
         if now-p["seen"] > 18:
             leave_space(p)
@@ -564,5 +584,6 @@ async def city_sync(request: Request, user_id: int = Depends(current_user_id)):
         data.append(dict(type="plots",version=plot_version,plots=plots))
         p["plots"]=plot_version
     data.append(dict(type="world",roster=roster,raid=raid,b=battle if p["team"] else None,
+                     receipt=p.get("receipt") if p["team"] else None,
                      room=p.get("room"),invites=invites))
     return data

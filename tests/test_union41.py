@@ -77,7 +77,17 @@ class Union(unittest.IsolatedAsyncioTestCase):
             result=await submit(i,body,i)
             self.assertEqual(result["status"],"correct" if i==1 else "wrong")
             self.assertNotIn("reward",await submit(i,body,i))
-            city.action(city.players[i],msg,10)
+            # The second network request never reached the game server.
+            city.settle_round(10)
+            p=city.players[i]
+            self.assertTrue(p["done"])
+            p["queue"].clear()
+            city.settle_round(11)
+            self.assertEqual(p["receipt"]["round"],1)
+            self.assertEqual(p["receipt"]["ok"],i==1)
+            self.assertTrue(p["receipt"]["homework"])
+            self.assertFalse(p["queue"])
+            city.action(p,msg,12)
         self.assertFalse(city.battle["pause"])
         self.assertEqual(city.players[1]["good"],1)
         self.assertEqual(city.players[2]["bad"],1)
