@@ -1,0 +1,36 @@
+#cityUI #help51{position:absolute;pointer-events:auto;z-index:16;right:12px;top:calc(20% + 90px);background:#10233a;color:#a8ffed;border:1px solid #65efce70;padding:9px;font:700 13px system-ui}
+#orbitOpen[hidden]~#help51{display:none!important}
+#manual51,#tour51{box-sizing:border-box;color:#edf6ff;font:500 15px/1.45 system-ui;text-align:left;background:linear-gradient(130deg,#163d4b,#0d1930 65%);border:1px solid #86ffe971;border-radius:20px;box-shadow:0 12px 35px #02061e66}
+#manual51{width:min(92vw,570px);max-height:92dvh;padding:22px;overscroll-behavior:contain;touch-action:pan-y}
+#manual51::backdrop{background:#010a1ca6}
+#manual51 h2{color:white;font:850 26px/1.15 system-ui;margin:9px 0}
+#manual51 p{margin:11px 0}
+#manual51 .eyebrow51,#tour51 .count51{color:#8df9da;font:800 11px system-ui;letter-spacing:1px}
+#manual51 .path51{padding:10px 14px;background:#102338;border-radius:12px;color:#ffe1a5;line-height:1.75}
+#manual51 button,#tour51 button{border:1px solid #90e9ff45;border-radius:10px;background:#21334c;color:#fff;padding:11px 15px;margin:3px;font:700 14px system-ui;cursor:pointer;touch-action:manipulation;pointer-events:auto}
+#manual51 button:first-of-type,#manual51 button:hover{background:#8ff2cc;color:#0c2434}
+#manual51 details{margin-top:9px;padding:12px;border:1px solid #e3feff26;border-radius:11px;background:#11243c}
+#manual51 summary{cursor:pointer;font-weight:700;color:#cbefff}
+#tour51{position:fixed;z-index:31;left:2.7%;top:24%;width:min(300px,32vw);padding:11px 14px;pointer-events:none;font-size:14px}
+#tour51 strong{display:block;color:white;font-size:17px;margin:3px 0}
+#tour51 button{font-size:12px;padding:6px;margin:0 0 0 3px}
+#tour51 progress{width:100%;height:5px;accent-color:#74ffcb;display:block;margin-top:8px}
+.mark51{outline:2px solid #adff84!important;outline-offset:2px;box-shadow:0 0 16px #abff8499!important}
+.tip51{background:#174446;color:#c6ffeb;margin:0 16px 7px;border-radius:9px;padding:7px 10px;font:600 13px/1.35 system-ui}
+@media(max-height:500px){
+ #study50:has(.tip51) .tile50{margin-top:5px;padding:8px}
+ #study50:has(.tip51) h3{margin:5px 0;font-size:16px}
+ #study50:has(.tip51) details{margin:5px 0}
+ #study50:has(.tip51) .teacher50{font-size:12px}
+ #study50:has(.tip51) .tabs50{padding:5px 16px}
+ #cityUI #help51{top:calc(17% + 73px);padding:7px;font-size:11px}
+ #manual51{font-size:13px;padding:14px 18px}
+ #manual51 h2{font-size:21px}
+ #manual51 .path51{line-height:1.5}
+ #tour51{top:17%;left:2%;padding:7px 10px;font:550 12px/1.25 system-ui;width:min(34vw,266px);border-radius:13px}
+ #tour51 strong{font-size:14px}
+ #tour51 button{padding:5px;font-size:11px}
+ #tour51 .count51{font-size:10px;letter-spacing:0}
+ #tour51 progress{margin-top:5px}
+}
+@media(max-width:550px){#tour51{width:53vw;top:25%;left:2%;font-size:12px;padding:8px}#tour51 button{font-size:10px;padding:5px}#cityUI #help51{top:calc(24% + 88px)}}

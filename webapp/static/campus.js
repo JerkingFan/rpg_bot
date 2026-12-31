@@ -234,7 +234,7 @@ export function createCampus50({group,orb,cyl,box,glow,board,ring,inst}){
  }}
 }
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-export function study50(page,reborn,release){
+export function study50(page,reborn,release,onStudy){
  const dlg=document.createElement('dialog')
  dlg.id='study50'
  document.body.append(dlg)
@@ -275,6 +275,7 @@ export function study50(page,reborn,release){
    }
   }
   dlg.innerHTML='<div class="top50">✧　АКАДЕМИЯ　/　05 <button id="close50">Закрыть ×</button></div><div class="tabs50">'+labels.map((v,i)=>'<button data-page50="'+i+'" aria-pressed="'+(page===i)+'">'+v+'</button>').join('')+'</div><div class="body50">'+(error?'<p style="color:#ffb6a9">'+esc(error)+'</p>':'')+(error&&!d?action('','Обновить'):body)+'</div>'
+  if(dlg.open)onStudy(dlg,page,d)
  }
  async function request(verb='',extra={}){
   if(busy)return

@@ -1,4 +1,4 @@
-import {chanceRoom} from './chance.js?v=50';
+import {chanceRoom} from './chance.js?v=51';
 import {buildCity} from './districts.js?v=30';
 
 // q — условие. answer — правильное число или массив допустимых ответов.
@@ -692,7 +692,7 @@ function visit(i){if(mode!=="city"||!chart.hidden)return;if(inside){if(near===99
 if(i===5050)return enterUniversity();if(i>=8){release();if(cityLots[i-8]?.kind<0||cityLots[i-8]?.building)return openLand(i-8);emit({type:'move',place:'city',x:pos.x,y:pos.y,z:pos.z,a:hero.rotation.y,color:P.hood,hat:P.cap});emit({type:'site',target:i-8});return}
 if(i>=6)return activity(i);if(i>2)return cityEvent(i);if(i===0)lobby();else if(i===1)shop();else if(i===2)factory()}
 $('#call').onclick=()=>mode==='club'?openSeat50(seat):visit(near);
-function route(i){focus=i;closeChart();trail()}
+function route(i){if(i>=0&&!chart.hidden)tour51.mapped();focus=i;closeChart();trail()}
 function trail(){let el=$('#trail');el.innerHTML='<strong>Маршрут</strong><span>Победы '+record.wins+'　•　Задачи '+record.won.length+'/5</span>';for(let i of race>=0?[]:focus<0?[0,1,2,6,7]:[focus]){let b=document.createElement('button');b.innerHTML='<em style="color:'+places[i][3]+'">◆</em> '+places[i][0]+' <output style="float:right"></output>';b.dataset.point=i;b.onclick=()=>route(focus===i?-1:i);el.append(b)}if(race>=0){let b=document.createElement('button');b.textContent='Завершить забег';b.onclick=()=>{race=-1;trail()};el.append(b)}if(focus>=0)el.insertAdjacentHTML('beforeend','<span>Нажми ещё раз для отмены</span>')}
 // Street navigation. Build a clearance grid once per change of building footprints.
 let pathGrid,navLine=[],navStamp=0,navTarget=-1,mapFilter='all',radarTime=0;
@@ -1094,7 +1094,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouch(
 
 const arenaKey=onkeydown,arenaMove=onmousemove,arenaDown=canvas.onpointerdown;
 onkeydown=e=>{
-if(document.getElementById('study50')?.open)return;
+if(document.getElementById('manual51')?.open||document.getElementById('study50')?.open)return;
 if(mode==='club'){if(e.code==='Escape')exitRoom();else if(e.code==='KeyE'&&seat>=0&&!e.repeat)openSeat50(seat);else keys[e.code]=1;return}
 if(mode==='arena'){if(coop&&squadBattle?.pause&&e.code!=='Escape')return;if(e.code==='Escape'&&(!q||coop))backTown();else arenaKey(e);return}
 if(e.code==='Escape'){if(inside){emit({type:'outside'});return}if(riding)return cityEvent(5);if(mode!=='city')exitRoom();else if(!chart.hidden)closeChart();else release();return}
@@ -2280,7 +2280,7 @@ else if(o.kind===0||o.kind===8){
 })();
 
 const skyline=panorama({city,group,box,orb,inst,glow});
-import {wetStreet,createCity50,createCampus50,study50} from './campus.js?v=50';
+import {wetStreet,createCity50,createCampus50,study50} from './campus.js?v=51';
 const kit50={city,box,orb,group,cyl,ring,glow,inst,board,block};
 const metropolis=createCity50(kit50);
 let campus50,atUni=false;
@@ -2295,10 +2295,12 @@ function enterUniversity(){
  $('#clubNav span').textContent='';$('#clubList').textContent='Кафедры'
 }
 function openSeat50(i){if(atUni)campusMenu(Math.max(0,i));else sit35(i)}
-function campusMenu(i){release();study50(i,reborn,release)}
+import {guide51} from './guide51.js?v=51';
+const tour51=guide51({profileKey,release,route,enterUniversity});
+function campusMenu(i){release();study50(i,reborn,release,tour51.study)}
 
 const transit=buildCity({city,group,box,orb,cyl,ring,glow,inst,board,solids,cam,arrive:(target,angle)=>{pos.copy(target);az=angle;tilt=.06;vy=0;hero.visible=true;hero.rotation.y=angle+pi;navStamp=0},release,closeChart,notify,resize,canRide:()=>!orbit.space()&&mode==='city'&&!inside&&!riding&&race<0&&login.hidden,setScale:k=>{pixelBudget=k;resize()}});
-import {expedition} from './orbit.js?v=50';
+import {expedition} from './orbit.js?v=51';
 const orbit=expedition({city,group,box,orb,cyl,ring,glow,inst,board,cam,release,notify,
  hero:()=>hero,net:v=>reborn.economy(v),lesson:v=>reborn.lesson(v),reborn,
  available:()=>mode==='city'&&!inside&&!riding&&race<0&&login.hidden&&chart.hidden&&!transit.flying(),
@@ -2328,7 +2330,8 @@ function walkColony(dt){
 }
 let pauseFrame=0,last=performance.now();
 function frame(now){
-transit.frame(now-last,fidelity,!orbit.space()&&mode==='city'&&!inside,hero,!!(playing&&q));let dt=clamp((now-last)/1000,0,.06);last=now;clock+=dt;gameDelta=dt;syncFrame(dt);orbit.update(dt,az);if(mode!=="arena"){cityLoop(dt);requestAnimationFrame(frame);return}
+transit.frame(now-last,fidelity,!orbit.space()&&mode==='city'&&!inside,hero,!!(playing&&q));let dt=clamp((now-last)/1000,0,.06);last=now;clock+=dt;gameDelta=dt;syncFrame(dt);orbit.update(dt,az);
+tour51.frame(!login.hidden?'':atUni?'uni':mode==='city'&&!inside&&!riding&&chart.hidden&&!orbit.space()&&!transit.flying()&&race<0&&channel.hidden?'city':'',pos,az,tilt);if(mode!=="arena"){cityLoop(dt);requestAnimationFrame(frame);return}
 if(playing&&(q||coop&&(!squadBattle||squadBattle.pause))){if(now-pauseFrame>200){composer.render(0);pauseFrame=now}requestAnimationFrame(frame);return}
 animateScene(dt);
 if(playing){if(!coop)t+=dt;update(dt);if(playing&&!coop)quiz()}
