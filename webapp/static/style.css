@@ -1121,6 +1121,65 @@ body[data-theme="light"] {
 .import-sample small { display: block; color: var(--muted); }
 .teacher-row small.bad { color: var(--bad); }
 
+/* ── История заданий ученика по дням ── */
+
+.history-summary .xp-line b.bad { color: var(--bad); }
+.history-summary .xp-line b.good { color: var(--good); }
+.history-day {
+  margin-bottom: 9px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.history-day.day-missed {
+  border-color: rgba(184, 69, 63, 0.42);
+  background: rgba(184, 69, 63, 0.07);
+}
+.history-day.day-partial { border-color: rgba(201, 164, 92, 0.36); }
+.history-day.day-done { border-color: rgba(127, 174, 122, 0.34); }
+.history-day.day-no_tasks { opacity: 0.72; }
+.history-day-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.history-day-head b { display: block; font-size: 13px; }
+.history-day-head small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.history-day-head .teacher-tag { flex: 0 0 auto; }
+.history-day-items { margin-top: 8px; }
+.history-day-items .teacher-task-row { margin-bottom: 6px; }
+.history-day-items .teacher-task-row:last-child { margin-bottom: 0; }
+
+.import-file-box {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 8px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  border: 1px dashed var(--border-strong);
+  background: rgba(201, 164, 92, 0.06);
+  cursor: pointer;
+}
+.import-file-box:active { transform: scale(0.99); }
+.import-file-icon { font-size: 24px; line-height: 1; }
+.import-file-text { min-width: 0; }
+.import-file-text b { display: block; font-size: 13px; }
+.import-file-text small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 /* ─────────────────────────── Колесо Удачи ─────────────────────────── */
 
 .wheel-card {

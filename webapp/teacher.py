@@ -44,6 +44,7 @@ from services.rpg import (
     skill_for_topic,
 )
 from services.seeder import seed_missing
+from services.teacher_history import get_student_history
 from services.tasks_importer import import_from_file, preview_import
 from utils.time import local_today, utcnow
 from webapp.deps import teacher_user_id
@@ -912,7 +913,10 @@ async def students(
 
 
 @router.get("/students/{student_id}")
-async def student_detail(student_id: int):
+async def student_detail(
+    student_id: int,
+    history_days: int = Query(30, ge=1, le=180),
+):
     today = local_today()
     async with async_session() as session:
         user = await _get_student(session, student_id)
@@ -923,6 +927,10 @@ async def student_detail(student_id: int):
         metrics = await _student_metrics(session, today)
         today_metrics = await _today_metrics(session, today)
         topics = {topic.id: topic.title} if topic else {}
+
+        history, history_summary = await get_student_history(
+            session, student_id, today, history_days,
+        )
 
         recent = (await session.execute(
             select(DailyAssignment, Task)
@@ -945,6 +953,8 @@ async def student_detail(student_id: int):
             }
             for assignment, task in recent
         ],
+        "history": history,
+        "history_summary": history_summary,
     }
 
 

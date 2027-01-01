@@ -42,6 +42,7 @@
       studentQuery: "",
       studentFilter: "all",
       studentSort: "xp",
+      studentHistoryDays: 30,
       topics: [],
       allTopics: [],
       topicPage: 0,
@@ -188,6 +189,49 @@
       pending: '<span class="badge pending">✏️ ждёт ответа</span>',
     };
     return map[status] || "";
+  }
+
+  function historyItemBadge(status) {
+    const map = {
+      correct: '<span class="badge correct">✅ верно</span>',
+      wrong: '<span class="badge wrong">❌ ошибка</span>',
+      review: '<span class="badge review">⏳ на проверке</span>',
+      pending: '<span class="badge pending">⏳ не решено</span>',
+      forgiven: '<span class="badge">🕊 прощено</span>',
+    };
+    return map[status] || "";
+  }
+
+  function historyDayChip(status) {
+    const map = {
+      done: '<span class="teacher-tag good">✅ всё закрыто</span>',
+      partial: '<span class="teacher-tag warn">🟡 частично</span>',
+      missed: '<span class="teacher-tag bad">❌ ничего не решал</span>',
+      forgiven: '<span class="teacher-tag">🕊 всё прощено</span>',
+      no_tasks: '<span class="teacher-tag">— заданий не было</span>',
+    };
+    return map[status] || map.no_tasks;
+  }
+
+  function localIsoDate(value = new Date()) {
+    const d = value instanceof Date ? value : new Date(value + "T00:00:00");
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function historyDateLabel(iso) {
+    const d = new Date(iso + "T00:00:00");
+    const weekdays = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+    const base = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()} · ${weekdays[d.getDay()]}`;
+    const today = localIsoDate();
+    const yesterday = localIsoDate(new Date(Date.now() - 86400000));
+    if (iso === today) return `Сегодня, ${base}`;
+    if (iso === yesterday) return `Вчера, ${base}`;
+    return base;
+  }
+
+  function historyShortDate(iso) {
+    const d = new Date(iso + "T00:00:00");
+    return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`;
   }
 
   // ─────────────────────────── Загрузка ───────────────────────────
@@ -1301,6 +1345,7 @@
           <b>${esc(teacherName(student))}</b>
           <small>${esc(student.topic_title || "тема не назначена")} · ${esc(difficultyLabel(student.difficulty))}</small>
           <small>${student.today_completed}/${student.today_total} сегодня${student.debt ? ` · долг ${student.debt}` : ""}${student.pending ? ` · проверка ${student.pending}` : ""}</small>
+          <small>${student.last_activity ? `последний ответ: ${esc(student.last_activity.slice(0, 16).replace("T", " "))}` : "ещё не отвечал"}</small>
           ${student.unreviewed_mistakes ? `<small class="bad">📕 не разобрано ошибок: ${student.unreviewed_mistakes}</small>` : ""}
         </div>
         <div class="right">${teacherStatusChip(student.status)}<small>Lv.${student.level} · ${student.xp} XP</small></div>
@@ -1450,7 +1495,7 @@
         <button class="btn btn-soft" data-action="teacher-bulk-lesson">👥 Тема всему классу</button>
         <button class="btn btn-soft" data-action="teacher-bulk-premium">🔥 Премиум всем</button>
         <button class="btn btn-soft" data-action="teacher-bulk-forgive">🕊 Снять долг</button>
-        <button class="btn btn-soft" data-action="teacher-import">📥 Импорт</button>
+        <button class="btn btn-soft" data-action="teacher-import">📥 Импорт TXT</button>
         <button class="btn btn-soft" data-action="teacher-seed">🌱 Дополнить базу</button>
         <button class="btn btn-ghost" data-action="teacher-export-students">⬇️ Ученики CSV</button>
         <button class="btn btn-ghost" data-action="teacher-export-reviews">⬇️ Ответы CSV</button>
@@ -1517,6 +1562,7 @@
       </div>
       <div class="grid-2">
         <button class="btn btn-primary" data-action="teacher-new-topic">➕ Новая тема</button>
+        <button class="btn btn-soft" data-action="teacher-import">📥 Загрузить TXT</button>
         <button class="btn btn-ghost" data-action="teacher-seed">🌱 Дополнить базу</button>
       </div>
       <div class="mt12">
@@ -1701,13 +1747,17 @@
     if (state.tab === "teacher") render();
   }
 
-  async function openTeacherStudent(id) {
+  async function openTeacherStudent(id, historyDays = state.teacher.studentHistoryDays) {
     try {
+      const days = [7, 14, 30, 60, 90].includes(Number(historyDays))
+        ? Number(historyDays)
+        : 30;
+      state.teacher.studentHistoryDays = days;
       const topicsPromise = state.teacher.allTopics.length
         ? Promise.resolve({ items: state.teacher.allTopics })
         : api("/api/teacher/topics?per_page=500");
       const [detail, topics] = await Promise.all([
-        api(`/api/teacher/students/${id}`),
+        api(`/api/teacher/students/${id}?history_days=${days}`),
         topicsPromise,
       ]);
       state.teacher.allTopics = topics.items || [];
@@ -1718,10 +1768,71 @@
     }
   }
 
+  function teacherHistoryItemHtml(item) {
+    const meta = [];
+    if (item.topic_title) meta.push(esc(item.topic_title));
+    meta.push(esc(difficultyLabel(item.difficulty)));
+    if (item.used_hint) meta.push("💡 подсказка");
+    const answered = item.answered_at
+      ? `Отвечено: ${esc(item.answered_at.slice(0, 16).replace("T", " "))}`
+      : item.forgiven ? "Прощено учителем" : "Ответа не было";
+    return `
+      <div class="teacher-task-row history-item">
+        <div class="task-head">
+          ${historyItemBadge(item.status)}
+          ${meta.map((part) => `<span class="teacher-tag">${part}</span>`).join("")}
+        </div>
+        <div class="txt">${esc(item.task_text)}</div>
+        ${item.student_answer ? `<div class="small muted mt8">Ответ ученика: ${esc(item.student_answer)}</div>` : ""}
+        ${item.correct_answer ? `<div class="ans">Правильный ответ: ${esc(item.correct_answer)}</div>` : ""}
+        <div class="small muted mt8">${answered}${item.time_spent_seconds ? ` · ${formatSeconds(item.time_spent_seconds)}` : ""}</div>
+      </div>
+    `;
+  }
+
+  function teacherHistoryHtml(student, history, summary) {
+    const days = state.teacher.studentHistoryDays;
+    const rangeButtons = [7, 14, 30, 60, 90].map((value) => `
+      <button class="filter ${days === value ? "active" : ""}" data-action="teacher-history-days" data-id="${student.id}" data-days="${value}">${value} дн.</button>
+    `).join("");
+    const missed = summary?.missed_dates || [];
+    const summaryHtml = summary ? `
+      <div class="card history-summary">
+        <div class="xp-line"><span>Период</span><span>${esc(summary.since)} — ${esc(localIsoDate())}</span></div>
+        <div class="xp-line mt8"><span>Дней с ответами</span><b>${summary.active_days}</b></div>
+        <div class="xp-line"><span>Дней без ответов (задания были)</span><b class="${summary.missed_days ? "bad" : "good"}">${summary.missed_days}</b></div>
+        <div class="xp-line"><span>Дней без выданных заданий</span><b>${summary.idle_days}</b></div>
+        <div class="xp-line"><span>Заданий выдано / закрыто</span><span>${summary.assigned_total} / ${summary.completed_total}</span></div>
+        ${summary.assigned_total ? `<div class="xp-line"><span>Верно · ошибки · на проверке · ждут</span><span>${summary.correct_total} · ${summary.wrong_total} · ${summary.review_total} · ${summary.pending_total}</span></div>` : ""}
+        ${missed.length ? `<div class="teacher-hint mt8">❌ Ничего не решал, хотя задания были: ${missed.slice().reverse().map((date) => esc(historyShortDate(date))).join(", ")}</div>` : ""}
+      </div>
+    ` : "";
+    const daysHtml = history.length ? history.map((day) => `
+      <div class="history-day day-${day.status}">
+        <div class="history-day-head">
+          <div>
+            <b>${esc(historyDateLabel(day.date))}</b>
+            <small>${day.assigned ? `Выдано: ${day.assigned} · закрыто: ${day.completed}${day.pending ? ` · не решено: ${day.pending}` : ""}${day.forgiven ? ` · прощено: ${day.forgiven}` : ""}` : "Заданий не выдавалось"}</small>
+          </div>
+          ${historyDayChip(day.status)}
+        </div>
+        ${day.items.length ? `<div class="history-day-items">${day.items.map(teacherHistoryItemHtml).join("")}</div>` : ""}
+      </div>
+    `).join("") : `<div class="teacher-hint">Заданий ещё не выдавалось — история появится после первого назначения.</div>`;
+    return `
+      <div class="section-title">История заданий по дням</div>
+      <div class="filters">${rangeButtons}</div>
+      ${summaryHtml}
+      ${daysHtml}
+    `;
+  }
+
   function renderTeacherStudentModal() {
     const data = state.teacher.modal;
     if (!data || data.type !== "student") return;
     const { student, recent } = data.detail;
+    const history = data.detail.history || [];
+    const summary = data.detail.history_summary || null;
     const options = state.teacher.allTopics.map((topic) => `
       <option value="${topic.id}" ${topic.id === student.topic_id ? "selected" : ""}>${esc(topic.title)}</option>
     `).join("");
@@ -1760,18 +1871,21 @@
         <button class="btn btn-soft" data-action="teacher-bonus-student" data-id="${student.id}">🎁 XP/пепел</button>
         <button class="btn btn-soft" data-action="teacher-message" data-id="${student.id}">✉️ Написать</button>
       </div>
-      <div class="section-title">Последние задания</div>
-      ${recent.length ? recent.map((item) => `
-        <div class="teacher-task-row">
-          <div class="task-head">
-            ${statusBadge(item.status)}
-            <span class="teacher-tag">${esc(item.assigned_date)}</span>
+      ${teacherHistoryHtml(student, history, summary)}
+      ${history.length ? "" : (recent.length ? `
+        <div class="section-title">Последние задания</div>
+        ${recent.map((item) => `
+          <div class="teacher-task-row">
+            <div class="task-head">
+              ${statusBadge(item.status)}
+              <span class="teacher-tag">${esc(item.assigned_date)}</span>
+            </div>
+            <div class="txt">${esc(item.task_text)}</div>
+            ${item.student_answer ? `<div class="small muted mt8">Ответ: ${esc(item.student_answer)}</div>` : ""}
+            ${item.correct_answer ? `<div class="ans">Правильно: ${esc(item.correct_answer)}</div>` : ""}
           </div>
-          <div class="txt">${esc(item.task_text)}</div>
-          ${item.student_answer ? `<div class="small muted mt8">Ответ: ${esc(item.student_answer)}</div>` : ""}
-          ${item.correct_answer ? `<div class="ans">Правильно: ${esc(item.correct_answer)}</div>` : ""}
-        </div>
-      `).join("") : `<div class="teacher-hint">Пока нет выполненных заданий.</div>`}
+        `).join("")}
+      ` : "")}
     `;
     showModal();
     renderMath(modalCard);
@@ -2028,12 +2142,21 @@
   function openTeacherImport() {
     state.teacher.modal = { type: "import" };
     modalCard.innerHTML = `
-      ${teacherModalHead("📥 Импорт заданий", "Только добавление, без удаления")}
+      ${teacherModalHead("📥 Импорт заданий", "TXT-файл или текст · только добавление")}
       <div class="teacher-hint">
-        Можно вставить строгий формат (<b>[topic] Название | medium</b>, затем задания, <b>= ответ</b>, разделитель <b>---</b>)
-        или просто список задач: пустая строка между заданиями, ответ — <b>= ответ</b> / <b>Ответ: ...</b>,
+        Можно загрузить <b>.txt</b> файл с заданиями (UTF-8 или Windows-1251) или вставить текст вручную.
+        Поддерживается строгий формат (<b>[topic] Название | medium</b>, затем задания, <b>= ответ</b>, разделитель <b>---</b>)
+        и простой список: пустая строка между заданиями, ответ — <b>= ответ</b> / <b>Ответ: ...</b>,
         сложность — <b>[easy]</b>, <b>[medium]</b>, <b>[hard]</b>.
       </div>
+      <label class="import-file-box" for="teacher-import-file">
+        <input type="file" id="teacher-import-file" accept=".txt,text/plain" hidden>
+        <span class="import-file-icon">📄</span>
+        <span class="import-file-text">
+          <b>Загрузить .txt файл с заданиями</b>
+          <small id="teacher-import-file-status">Нажми, чтобы выбрать файл — текст появится ниже</small>
+        </span>
+      </label>
       <input class="input mt8" id="teacher-import-topic" placeholder="Тема для свободного текста (необязательно)">
       <textarea class="textarea mt8" id="teacher-import-content" placeholder="[topic] Математика | medium&#10;Найди $2x+3y$&#10;= 16&#10;---&#10;Реши $x^2-5x+6=0$&#10;= 2, 3"></textarea>
       <div id="teacher-import-preview"></div>
@@ -2043,6 +2166,71 @@
       </div>
     `;
     showModal();
+  }
+
+  function readTaskFileBuffer(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error || new Error("Не удалось прочитать файл"));
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  async function decodeTaskFile(file) {
+    const buffer = await readTaskFileBuffer(file);
+    let text = "";
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    } catch (_) {
+      try {
+        text = new TextDecoder("windows-1251").decode(buffer);
+      } catch (_) {
+        text = new TextDecoder("utf-8").decode(buffer);
+      }
+    }
+    return text.replace(/^\uFEFF/, "");
+  }
+
+  async function loadTeacherImportFile(file) {
+    if (!file) return;
+    const status = document.getElementById("teacher-import-file-status");
+    try {
+      const content = await decodeTaskFile(file);
+      if (!content.trim()) {
+        toast("Файл пустой", "bad");
+        return;
+      }
+      if (content.length > 200_000) {
+        toast("Файл слишком большой: максимум 200 000 символов", "bad");
+        return;
+      }
+      const textarea = document.getElementById("teacher-import-content");
+      if (textarea) textarea.value = content;
+      const topicInput = document.getElementById("teacher-import-topic");
+      if (topicInput && !topicInput.value.trim()) {
+        const topicFromName = file.name
+          .replace(/\.[^.]+$/, "")
+          .replace(/[_-]+/g, " ")
+          .trim()
+          .slice(0, 120);
+        if (topicFromName) topicInput.value = topicFromName;
+      }
+      if (status) {
+        status.textContent = `📄 ${file.name} · ${Math.max(1, Math.round(content.length / 1024))} КБ`;
+      }
+      toast("Файл загружен — проверь предпросмотр", "good");
+      const previewBtn = modalCard.querySelector('[data-action="teacher-import-preview"]');
+      if (previewBtn) await previewTeacherImport(previewBtn);
+    } catch (error) {
+      toast(error.message || "Не удалось прочитать файл", "bad");
+    }
+  }
+
+  function onModalChange(event) {
+    if (event.target.id === "teacher-import-file") {
+      loadTeacherImportFile(event.target.files?.[0]);
+    }
   }
 
   function teacherImportPayload() {
@@ -2055,7 +2243,7 @@
   async function previewTeacherImport(button) {
     const { content, defaultTopic } = teacherImportPayload();
     if (!content.trim()) {
-      toast("Вставь текст импорта", "bad");
+      toast("Вставь текст или загрузи .txt файл", "bad");
       return;
     }
     button.disabled = true;
@@ -2080,7 +2268,7 @@
   async function submitTeacherImport(button) {
     const { content, defaultTopic } = teacherImportPayload();
     if (!content.trim()) {
-      toast("Вставь текст импорта", "bad");
+      toast("Вставь текст или загрузи .txt файл", "bad");
       return;
     }
     button.disabled = true;
@@ -2094,9 +2282,10 @@
         }),
       });
       toast(`Тем: ${stats.topics_created}, заданий: ${stats.tasks_added}${stats.tasks_skipped ? `, пропущено: ${stats.tasks_skipped}` : ""}`, "good");
+      const refreshSection = state.teacher.section === "topics" ? "topics" : "overview";
       state.teacher.dashboard = null;
       closeModal();
-      await loadTeacherSection("overview");
+      await loadTeacherSection(refreshSection);
     } catch (error) {
       toast(error.message, "bad");
       button.disabled = false;
@@ -3537,6 +3726,7 @@
 
     // ── Учительская панель ──
     if (action === "teacher-save-lesson") return saveTeacherLesson(Number(target.dataset.id), target);
+    if (action === "teacher-history-days") return openTeacherStudent(Number(target.dataset.id), Number(target.dataset.days));
     if (action === "teacher-assign") return assignTeacherTasks(Number(target.dataset.id), target);
     if (action === "teacher-individual") return openTeacherIndividual(Number(target.dataset.id));
     if (action === "teacher-create-individual") return createTeacherIndividual(Number(target.dataset.id), target);
@@ -3658,6 +3848,7 @@
     view.addEventListener("change", onViewChange);
     view.addEventListener("keydown", onViewKeydown);
     modal.addEventListener("click", onModalClick);
+    modal.addEventListener("change", onModalChange);
     modal.addEventListener("keydown", onModalKeydown);
     startTeacherAutoRefresh();
     await loadAll();
